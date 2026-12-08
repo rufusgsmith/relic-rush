@@ -39,7 +39,7 @@
   - [x] Fog of war: add a FOG OF WAR setting to the F fog option (OFF / EXPLORE / FOG OF WAR), it only shows cells near each robot now
   - [x] Level-up flash: brief "THE VAULT SHIFTS" banner in reversed colours
   - [x] Countdown before the round: big "3... 2... 1... GO!" in the centre of the map
-  - [ ] Last 10 seconds panic mode: timer turns red and blinks, tick speeds up slightly
+  - [x] Last 10 seconds panic mode: timer turns red and blinks, tick speeds up slightly
 - [x] Code quality
 - [x] Testing
 - [ ] Check for memory leaks with valgrind on Linux (full game, not just tests)

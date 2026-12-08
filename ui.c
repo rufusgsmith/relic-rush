@@ -312,6 +312,11 @@ static void draw_player_panel(const Game *g, int player, int y) {
     mvprintw(y + 3, PANEL_X, "Carrying:   %6d", r->carrying);
 }
 
+/* Panic mode: the last 10 seconds run 25% faster. */
+static int round_tick_ms(const Game *g, int seconds_left) {
+    return game_tick_ms(g) * (seconds_left <= 10 ? 3 : 4) / 4;
+}
+
 static void render_game(const Game *g, int seconds_left, int paused, int show_help) {
     erase();
     if (!terminal_ready()) { small_terminal_screen(); return; }
@@ -320,7 +325,14 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
     color_off(CP_GOLD);
     mvprintw(1, 1, "%-11.11s | %3ds | Level %d/%d | %3dms/tick | %s",
              mode_name(g->mode), seconds_left, g->level, MAX_LEVEL,
-             game_tick_ms(g), fog_name(g->fog_enabled));
+             round_tick_ms(g, seconds_left), fog_name(g->fog_enabled));
+    if (seconds_left <= 10) {   /* panic: red timer, flashing 4 times a second */
+        color_on(CP_RED);
+        attron(A_BOLD | ((current_milliseconds() / 250) % 2 ? A_REVERSE : 0));
+        mvprintw(1, 15, "%3ds", seconds_left);
+        attroff(A_BOLD | A_REVERSE);
+        color_off(CP_RED);
+    }
 
     /* Board outline. */
     mvaddch(BOARD_Y - 1, BOARD_X - 1, '+');
@@ -553,7 +565,7 @@ static int play_round(const Options *options, unsigned int seed) {
         int seconds_left = options->duration - (int)(elapsed / 1000);
         if (seconds_left < 0) seconds_left = 0;
         if (!paused && seconds_left > 0 &&
-            now - last_tick >= game_tick_ms(&game)) {
+            now - last_tick >= round_tick_ms(&game, seconds_left)) {
             world_tick(&game, tick_index++);
             last_tick = now; /* level changes adjust the very next interval */
             if (game.level > last_level) {
