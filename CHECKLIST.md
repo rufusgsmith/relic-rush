@@ -3,7 +3,7 @@
 ## P1: Names and menu
 - [x] Ask for player name (ask_name)
 - [x] Customise home screen (draw_menu)
-- [ ] Enable menu options 2 and 3 (pick_mode)
+- [x] Enable menu options 2 and 3 (pick_mode)
 
 ## P2: Movement
 - [ ] Change heading on key press (game_set_heading)

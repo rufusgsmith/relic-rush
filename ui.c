@@ -242,11 +242,13 @@ static int pick_mode(Options *options) {
             options->mode = MODE_SOLO;
             return 1;
         }
-        if (key == '2' || key == '3') {
-            /* TODO P1: implement the two other menu options.
-               '2' means MODE_LOCAL; '3' means MODE_VS_AI.
-               Store the selected mode in options->mode and return 1.
-               Until you do, these two menu options are not active. */
+        if (key == '2') {
+            options->mode = MODE_LOCAL;
+            return 1;
+        }
+        if (key == '3') {
+            options->mode = MODE_VS_AI;
+            return 1;
         }
         if (key == 'a') {
             options->algorithm = (SearchAlgorithm)((options->algorithm + 1) % 3);
