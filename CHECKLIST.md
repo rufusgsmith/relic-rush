@@ -14,7 +14,7 @@
 - [x] Check game loop handles heading, pause, round end, speed
 
 ## P3A: Relics
-- [ ] Spawn relics (value 10 or 20)
+- [x] Spawn relics (value 10 or 20)
 - [ ] Auto pick-up and base delivery (resolve_cell)
 
 ## P3B: Levels

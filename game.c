@@ -145,17 +145,9 @@ static int free_for_object(const Game *g, int x, int y) {
     return 1;
 }
 
-/* TODO P3A (1.5 marks across relic spawning tasks):
-   Add ONE relic in a random free cell when this function is called.
-   Helper functions random_range() and free_for_object() are provided.
-   There are MAX_RELICS slots; an inactive slot has active == 0.
-   1) Choose an inactive slot. If none is available, return.
-   2) Try random coordinates inside the board (not the boundary).
-   3) Only accept a cell if free_for_object(g, x, y) is true.
-   4) Store position, value (10 or occasionally 20), and active = 1.
-   At game start, game_init() calls this MAX_RELICS times.
-   After a delivery, call this function to replace the collected relic.
- */
+/* Adds ONE relic in a random free cell (free_for_object() keeps it off
+   walls, traps, robots, bases and other relics). game_init() calls this
+   MAX_RELICS times, and resolve_cell() calls it after every delivery. */
 static void spawn_relic(Game *g) {
     int slot = -1;
     for (int i = 0; i < MAX_RELICS; ++i) {
@@ -171,13 +163,18 @@ static void spawn_relic(Game *g) {
         int y = random_range(g, 1, MAP_H - 2);
         if (!free_for_object(g, x, y)) continue;
 
-        /* TODO P3A: assign g->relics[slot] fields here.
-           HINT: g->relics[slot].position.x = x;
-                 g->relics[slot].position.y = y;
-           Set value = 10 for most relics and = 20 for some relics.
-           Set active = 1, then return to avoid adding multiple relics.
-         */
-        break; /* starter guard: remove or replace when implementing */
+        /* Store where the new relic is. */
+        g->relics[slot].position.x = x;
+        g->relics[slot].position.y = y;
+        /* About 1 in 4 relics is gold ($ = 20), the rest are normal (* = 10). */
+        if (random_range(g, 1, 4) == 1) {
+            g->relics[slot].value = 20;
+        } else {
+            g->relics[slot].value = 10;
+        }
+        /* Turn the slot on, then stop so only ONE relic is added. */
+        g->relics[slot].active = 1;
+        return;
     }
 }
 
