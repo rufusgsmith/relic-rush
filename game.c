@@ -196,6 +196,8 @@ static void spawn_traps(Game *g, int target_traps) {
    Shared explored map; it remembers tiles previously seen. The search code
    still has access to the FULL wall/trap map, even while fog is enabled. */
 void game_reveal(Game *g) {
+    /* Fog of war (fog 2): forget old cells, only show what robots see now. */
+    if (g->fog_enabled == 2) memset(g->explored, 0, sizeof(g->explored));
     for (int p = 0; p < game_active_player_count(g); ++p) {
         Position robot = g->robots[p].position;
         for (int dy = -4; dy <= 4; ++dy) {

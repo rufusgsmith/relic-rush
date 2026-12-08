@@ -102,6 +102,21 @@ static void test_vertical_half_speed(void) {
     assert(game_tick_player(&g, 0) == 1);
 }
 
+static void test_fog_modes(void) {
+    for (int fog = 1; fog <= 2; ++fog) {
+        Game g;
+        empty_game(&g, MODE_SOLO);
+        g.fog_enabled = fog;
+        place(&g, 0, 5, 5, 1, 0);
+        game_reveal(&g);
+        assert(g.explored[5][5]);
+        for (int i = 0; i < 10; ++i) game_tick_player(&g, 0);   /* now at x = 15 */
+        assert(g.explored[5][15]);
+        /* EXPLORE remembers the start; FOG OF WAR forgets it. */
+        assert(g.explored[5][5] == (fog == 1));
+    }
+}
+
 static void test_wall_penalty_once(void) {
     Game g;
     empty_game(&g, MODE_SOLO);
@@ -338,6 +353,7 @@ int main(void) {
     RUN(test_set_heading);
     RUN(test_tick_moves_one_cell);
     RUN(test_vertical_half_speed);
+    RUN(test_fog_modes);
     RUN(test_wall_penalty_once);
     RUN(test_map_edge_is_a_wall);
     RUN(test_robot_collision);

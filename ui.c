@@ -53,6 +53,12 @@ static const char *search_name(SearchAlgorithm algorithm) {
     return "Unknown";
 }
 
+/* Fog settings: 0 off, 1 explore (stays revealed), 2 fog of war. */
+static const char *fog_name(int fog) {
+    static const char *names[] = {"OFF", "EXPLORE", "FOG OF WAR"};
+    return names[fog];
+}
+
 static const char *mode_name(GameMode mode) {
     if (mode == MODE_SOLO) return "Solo";
     if (mode == MODE_LOCAL) return "2 Players";
@@ -224,7 +230,7 @@ static void draw_menu(const Options *options) {
     mvprintw(11, 8, "2   Two players (one keyboard)");
     mvprintw(12, 8, "3   Human vs AI robot");
     mvprintw(10, 44, "A   AI search : %-8s", search_name(options->algorithm));
-    mvprintw(11, 44, "F   Fog       : %s", options->fog ? "ON " : "OFF");
+    mvprintw(11, 44, "F   Fog       : %s", fog_name(options->fog));
     mvprintw(12, 44, "T   Duration  : %d seconds", options->duration);
     color_on(CP_RED);
     mvprintw(15, 8, "RED");
@@ -269,7 +275,7 @@ static int pick_mode(Options *options) {
         if (key == 'a') {
             options->algorithm = (SearchAlgorithm)((options->algorithm + 1) % 3);
         } else if (key == 'f') {
-            options->fog = !options->fog;
+            options->fog = (options->fog + 1) % 3;
         } else if (key == 't') {
             options->duration = options->duration == 90 ? 120 :
                                 options->duration == 120 ? 180 : 90;
@@ -314,7 +320,7 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
     color_off(CP_GOLD);
     mvprintw(1, 1, "%-11.11s | %3ds | Level %d/%d | %3dms/tick | %s",
              mode_name(g->mode), seconds_left, g->level, MAX_LEVEL,
-             game_tick_ms(g), g->fog_enabled ? "FOG ON" : "FOG OFF");
+             game_tick_ms(g), fog_name(g->fog_enabled));
 
     /* Board outline. */
     mvaddch(BOARD_Y - 1, BOARD_X - 1, '+');
@@ -404,7 +410,7 @@ static int process_key(Game *g, int key, int *pause, int *help, int *restart) {
     if (key == 'q') return -1;
     if (key == 'p') { *pause = !*pause; return 0; }
     if (key == 'h') { *help = !*help; return 0; }
-    if (key == 'f') { g->fog_enabled = !g->fog_enabled; return 0; }
+    if (key == 'f') { g->fog_enabled = (g->fog_enabled + 1) % 3; game_reveal(g); return 0; }
     if (key == 'r') { *restart = 1; return 0; }
     if (*pause) return 0;
     /* Keys only change the heading; world_tick() does the moving.
