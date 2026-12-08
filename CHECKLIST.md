@@ -12,6 +12,7 @@
 - [x] Map W/A/S/D to RED, I/J/K/L to BLUE
 - [x] Draw robot arrow (< > ^ v)
 - [x] Check game loop handles heading, pause, round end, speed
+- [ ] Make vertical speed look equal to horizontal (terminal cells are taller than wide)
 
 ## P3A: Relics
 - [x] Spawn relics (value 10 or 20)
@@ -34,6 +35,11 @@
 - [x] Save leaderboard.txt (save_score)
 
 ## P6: Extras
-- [ ] Your own features
+- [ ] Your own features (creativity, 3 marks: e.g. power-ups)
+  - [ ] Fog of war: add a FOG OF WAR setting to the F fog option (OFF / EXPLORE / FOG OF WAR), it only shows cells near each robot now
+  - [ ] Level-up flash: brief "THE VAULT SHIFTS" banner in reversed colours
+  - [ ] Countdown before the round: big "3... 2... 1... GO!" in the centre of the map
+  - [ ] Last 10 seconds panic mode: timer turns red and blinks, tick speeds up slightly
 - [x] Code quality
 - [x] Testing
+- [ ] Check for memory leaks with valgrind on Linux (full game, not just tests)
