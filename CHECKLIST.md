@@ -10,7 +10,7 @@
 - [x] Move one step per world tick (game_tick_player)
 - [x] Move one cell (game_move)
 - [x] Map W/A/S/D to RED, I/J/K/L to BLUE
-- [ ] Draw robot arrow (< > ^ v)
+- [x] Draw robot arrow (< > ^ v)
 - [ ] Check game loop handles heading, pause, round end, speed
 
 ## P3A: Relics

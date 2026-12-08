@@ -261,6 +261,15 @@ static int pick_mode(Options *options) {
     }
 }
 
+/* Returns the arrow for a robot's heading so players can see which way it
+   will roll next. Headings are always one of the four unit directions. */
+static char heading_symbol(Position heading) {
+    if (heading.x == 1) return '>';
+    if (heading.x == -1) return '<';
+    if (heading.y == -1) return '^';
+    return 'v';
+}
+
 static void render_game(const Game *g, int seconds_left, int paused, int show_help) {
     erase();
     if (!terminal_ready()) { small_terminal_screen(); return; }
@@ -306,12 +315,8 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
             }
             for (int p = 0; p < game_active_player_count(g); ++p) {
                 if (g->robots[p].position.x == x && g->robots[p].position.y == y) {
-                    /* TODO P2 (robot drawing): Currently the body is '1'/'2'.
-                       Enhance the robot drawing to show its current heading
-                       using <, >, ^ or v as a head/indicator. You can either
-                       replace the body symbol or draw a separate adjacent
-                       character as long as the direction is clear. */
-                    character = p == 0 ? '1' : '2';
+                    /* The body shows its heading; colour tells RED from BLUE. */
+                    character = heading_symbol(g->robots[p].heading);
                     col = p == 0 ? CP_RED : CP_BLUE;
                 }
             }

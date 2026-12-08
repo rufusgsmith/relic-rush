@@ -244,7 +244,7 @@ void game_init(Game *g, unsigned int seed, GameMode mode,
 /* Change direction without moving; changing to a DIFFERENT direction
    re-enables motion following a collision. Repeating the same direction does
    not clear a collision lock, so there can only be one penalty per impact. */
-/* TODO P2: Change heading (do NOT move here).
+/* Change heading (do NOT move here).
    Directions must be cardinal unit vectors. Turning to a DIFFERENT
    heading unlocks the robot after a collision; repeating the same
    direction does not unlock it. */
@@ -364,7 +364,7 @@ int game_move(Game *g, int player, int dx, int dy) {
     return 1;
 }
 
-/* TODO P2: During each world tick, move in the CURRENT heading without
+/* During each world tick, move in the CURRENT heading without
    requiring another key press; stop while blocked until a DIFFERENT
    heading is selected. Keep one movement opportunity per player per tick. */
 int game_tick_player(Game *g, int player) {
