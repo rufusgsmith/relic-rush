@@ -35,5 +35,5 @@
 
 ## P6: Extras
 - [ ] Your own features
-- [ ] Code quality
+- [x] Code quality
 - [ ] Testing

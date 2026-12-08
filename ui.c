@@ -1,0 +1,474 @@
+#define _POSIX_C_SOURCE 200809L /* clock_gettime on Ubuntu; must come before any #include */
+
+#include <ctype.h>
+#include <ncurses.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "game.h"
+#include "ui.h"
+
+/*==================== SECTION D: NCURSES AND USER INPUT ====================*/
+
+
+
+#define MIN_COLS 80
+#define MIN_ROWS 25
+#define BOARD_X 1
+#define BOARD_Y 3
+#define PANEL_X 48
+
+#define CP_RED 1
+#define CP_BLUE 2
+#define CP_WALL 3
+#define CP_RELIC 4
+#define CP_GOLD 5
+#define CP_TRAP 6
+#define CP_BASE 7
+#define CP_UNKNOWN 8
+
+typedef struct {
+    int score;
+    char name[20];
+    char mode[20];
+} ScoreEntry;
+
+typedef struct {
+    GameMode mode;
+    SearchAlgorithm algorithm;
+    int duration;
+    int fog;
+    char name_red[20];
+    char name_blue[20];
+} Options;
+
+static const char *search_name(SearchAlgorithm algorithm) {
+    switch (algorithm) {
+        case SEARCH_BFS: return "BFS";
+        case SEARCH_DIJKSTRA: return "Dijkstra";
+        case SEARCH_ASTAR: return "A*";
+    }
+    return "Unknown";
+}
+
+static const char *mode_name(GameMode mode) {
+    if (mode == MODE_SOLO) return "Solo";
+    if (mode == MODE_LOCAL) return "2 Players";
+    return "Human vs AI";
+}
+
+/* PROVIDED: monotonic clock utility. Used for game ticks and round timer. */
+static long long current_milliseconds(void) {
+    struct timespec clock_value;
+    clock_gettime(CLOCK_MONOTONIC, &clock_value);
+    return (long long)clock_value.tv_sec * 1000 + clock_value.tv_nsec / 1000000;
+}
+
+static void prepare_color(void) {
+    if (!has_colors()) return;
+    start_color();
+    use_default_colors();
+    init_pair(CP_RED, COLOR_RED, -1);
+    init_pair(CP_BLUE, COLOR_CYAN, -1);
+    init_pair(CP_WALL, COLOR_WHITE, -1);
+    init_pair(CP_RELIC, COLOR_GREEN, -1);
+    init_pair(CP_GOLD, COLOR_YELLOW, -1);
+    init_pair(CP_TRAP, COLOR_MAGENTA, -1);
+    init_pair(CP_BASE, COLOR_WHITE, -1);
+    init_pair(CP_UNKNOWN, COLOR_BLUE, -1);
+}
+
+static void color_on(int pair) {
+    if (has_colors()) attron(COLOR_PAIR(pair));
+}
+
+static void color_off(int pair) {
+    if (has_colors()) attroff(COLOR_PAIR(pair));
+}
+
+static int terminal_ready(void) { return COLS >= MIN_COLS && LINES >= MIN_ROWS; }
+
+static void small_terminal_screen(void) {
+    erase();
+    mvprintw(1, 2, "RELIC RUSH needs at least %d columns x %d rows.",
+             MIN_COLS, MIN_ROWS);
+    mvprintw(3, 2, "Current terminal: %d x %d", COLS, LINES);
+    mvprintw(5, 2, "Please enlarge your terminal window. Press Q to leave.");
+    refresh();
+}
+
+static void sanitize_name(char *str) {
+    size_t len = strlen(str);
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)str[i];
+        if (!(isalnum(c) || c == '-' || c == '_')) str[i] = '_';
+    }
+}
+
+/* TODO P1: Ask for a player's name, validate/sanitize it and store it
+   in `name` (max size-1 chars, null terminated). Enter may keep the default.
+   `sanitize_name` above is a provided helper you may reuse. */
+static void ask_name(char *name, size_t size, const char *prompt) {
+    (void)name;
+    (void)size;
+    (void)prompt;
+    (void)sanitize_name;  /* remove when implementing name entry */
+    /* TODO P1: display a prompt and call getnstr() safely. */
+}
+
+static int score_compare(const void *a, const void *b) {
+    const ScoreEntry *left = a;
+    const ScoreEntry *right = b;
+    if (left->score != right->score)
+        return left->score < right->score ? 1 : -1;
+    return strcmp(left->name, right->name);
+}
+
+static int load_scores(ScoreEntry *scores, int capacity) {
+    FILE *file = fopen("leaderboard.txt", "r");
+    if (!file) return 0;
+    char line[120];
+    int count = 0;
+    while (count < capacity && fgets(line, sizeof(line), file)) {
+        ScoreEntry entry = {0};
+        if (sscanf(line, "%d\t%19[^\t]\t%19[^\n]", &entry.score,
+                   entry.name, entry.mode) == 3)
+            scores[count++] = entry;
+    }
+    fclose(file);
+    qsort(scores, (size_t)count, sizeof(scores[0]), score_compare);
+    return count;
+}
+
+/* TODO P5: Update leaderboard.txt using file I/O.
+   Store at most MAX_LEADERBOARD entries ordered by score (descending).
+   Handle a missing/empty file and possible file-open errors gracefully.
+   load_scores() and score_compare() above are helpers. */
+static int save_score(const char *name, int score, const char *mode) {
+    (void)name;
+    (void)score;
+    (void)mode;
+    /* TODO P5: append the new result, sort and write the top 10.
+       Useful functions: load_scores(), qsort(), fopen(), fprintf(), fclose().
+       Return 1 on success; 0 if the file cannot be written. */
+    return 0;
+}
+
+static void draw_leaderboard(int x, int y, int max_rows) {
+    ScoreEntry scores[MAX_LEADERBOARD] = {0};
+    int count = load_scores(scores, MAX_LEADERBOARD);
+    mvprintw(y, x, "TOP SCORES");
+    if (count == 0) mvprintw(y + 1, x, "No scores yet");
+    for (int i = 0; i < count && i < max_rows; ++i) {
+        mvprintw(y + i + 1, x, "%2d. %-12.12s %5d",
+                 i + 1, scores[i].name, scores[i].score);
+    }
+}
+
+/* TODO P1: Customise the opening screen with clear instructions,
+   the three available modes and controls. A sample menu is provided. */
+static void draw_menu(const Options *options) {
+    erase();
+    if (!terminal_ready()) {
+        small_terminal_screen();
+        return;
+    }
+    color_on(CP_GOLD);
+    mvprintw(1, 5, "=====================================================");
+    mvprintw(2, 5, "   RELIC RUSH: THE ANCIENT VAULT   [C / ncurses]   ");
+    mvprintw(3, 5, "=====================================================");
+    color_off(CP_GOLD);
+    mvprintw(5, 6, "Explore a mystery vault, pick up relics, and deliver them!");
+    mvprintw(7, 8, "1   SOLO CHALLENGE");
+    mvprintw(8, 8, "2   TWO PLAYERS (one keyboard)");
+    mvprintw(9, 8, "3   HUMAN vs AI ROBOT");
+    mvprintw(11, 6, "OPTIONS (press keys to change):");
+    mvprintw(12, 8, "A   AI pathfinding  : %-12s", search_name(options->algorithm));
+    mvprintw(13, 8, "F   Mystery fog     : %s", options->fog ? "ON" : "OFF");
+    mvprintw(14, 8, "T   Round duration  : %d seconds", options->duration);
+    mvprintw(16, 6, "Player 1: W A S D to STEER (automatic movement)");
+    mvprintw(17, 6, "Player 2: I J K L to STEER (or arrow keys)");
+    mvprintw(18, 6, "Pass over relic to pick up; over YOUR base to score.");
+    mvprintw(20, 6, "P = pause, H = help, F = toggle fog, Q = quit round");
+    mvprintw(22, 6, "Press 1, 2 or 3 to play. Press Q here to exit.");
+    refresh();
+}
+
+static int pick_mode(Options *options) {
+    timeout(100);
+    for (;;) {
+        draw_menu(options);
+        int key = getch();
+        if (key == KEY_RESIZE) continue;
+        if (key == ERR) continue;
+        if (key >= 0 && key < 256) key = tolower((unsigned char)key);
+        if (key == 'q') return 0;
+        if (key == '1') {             /* PROVIDED: solo mode works as a demo. */
+            options->mode = MODE_SOLO;
+            return 1;
+        }
+        if (key == '2' || key == '3') {
+            /* TODO P1: implement the two other menu options.
+               '2' means MODE_LOCAL; '3' means MODE_VS_AI.
+               Store the selected mode in options->mode and return 1.
+               Until you do, these two menu options are not active. */
+        }
+        if (key == 'a') {
+            options->algorithm = (SearchAlgorithm)((options->algorithm + 1) % 3);
+        } else if (key == 'f') {
+            options->fog = !options->fog;
+        } else if (key == 't') {
+            options->duration = options->duration == 90 ? 120 :
+                                options->duration == 120 ? 180 : 90;
+        }
+    }
+}
+
+static void render_game(const Game *g, int seconds_left, int paused, int show_help) {
+    erase();
+    if (!terminal_ready()) { small_terminal_screen(); return; }
+    color_on(CP_GOLD);
+    mvprintw(0, 1, "RELIC RUSH: THE ANCIENT VAULT");
+    color_off(CP_GOLD);
+    mvprintw(1, 1, "%-11.11s | %3ds | Level %d/%d | %3dms/tick | %s",
+             mode_name(g->mode), seconds_left, g->level, MAX_LEVEL,
+             game_tick_ms(g), g->fog_enabled ? "FOG ON" : "FOG OFF");
+
+    /* Board outline. */
+    mvaddch(BOARD_Y - 1, BOARD_X - 1, '+');
+    mvhline(BOARD_Y - 1, BOARD_X, '-', MAP_W);
+    mvaddch(BOARD_Y - 1, BOARD_X + MAP_W, '+');
+    for (int y = 0; y < MAP_H; ++y) {
+        mvaddch(BOARD_Y + y, BOARD_X - 1, '|');
+        mvaddch(BOARD_Y + y, BOARD_X + MAP_W, '|');
+        for (int x = 0; x < MAP_W; ++x) {
+            int col = CP_BASE;
+            char character = ' ';
+            if (g->fog_enabled && !g->explored[y][x]) {
+                character = '?';
+                col = CP_UNKNOWN;
+            } else if (g->wall[y][x]) {
+                character = '#';
+                col = CP_WALL;
+            } else if (g->trap[y][x]) {
+                character = '^';
+                col = CP_TRAP;
+            } else {
+                int relic = game_relic_at(g, x, y);
+                if (relic >= 0) {
+                    character = g->relics[relic].value == 20 ? '$' : '*';
+                    col = g->relics[relic].value == 20 ? CP_GOLD : CP_RELIC;
+                }
+            }
+            if (x == g->robots[0].base.x && y == g->robots[0].base.y) {
+                character = 'R'; col = CP_RED;
+            }
+            if (g->mode != MODE_SOLO && x == g->robots[1].base.x &&
+                y == g->robots[1].base.y) {
+                character = 'B'; col = CP_BLUE;
+            }
+            for (int p = 0; p < game_active_player_count(g); ++p) {
+                if (g->robots[p].position.x == x && g->robots[p].position.y == y) {
+                    /* TODO P2 (robot drawing): Currently the body is '1'/'2'.
+                       Enhance the robot drawing to show its current heading
+                       using <, >, ^ or v as a head/indicator. You can either
+                       replace the body symbol or draw a separate adjacent
+                       character as long as the direction is clear. */
+                    character = p == 0 ? '1' : '2';
+                    col = p == 0 ? CP_RED : CP_BLUE;
+                }
+            }
+            color_on(col);
+            mvaddch(BOARD_Y + y, BOARD_X + x, character);
+            color_off(col);
+        }
+    }
+    mvaddch(BOARD_Y + MAP_H, BOARD_X - 1, '+');
+    mvhline(BOARD_Y + MAP_H, BOARD_X, '-', MAP_W);
+    mvaddch(BOARD_Y + MAP_H, BOARD_X + MAP_W, '+');
+
+    /* TODO P5: Create a clear scoreboard showing name, current score,
+       deliveries and carried relic value for each active player.
+       In Human vs AI mode also show the search algorithm. */
+    mvprintw(3, PANEL_X, "SCOREBOARD - TODO P5");
+    mvprintw(5, PANEL_X, "Display player data here");
+    mvprintw(13, PANEL_X, "Level: %d", g->level);
+    mvprintw(14, PANEL_X, "LEGEND");
+    mvprintw(15, PANEL_X, "* relic +10");
+    mvprintw(16, PANEL_X, "$ gold  +20");
+    mvprintw(17, PANEL_X, "^ trap  -4");
+    mvprintw(18, PANEL_X, "# wall  -2");
+    mvprintw(19, PANEL_X, "R/B = home bases");
+
+    mvprintw(21, 1, "Event: %-70.70s", g->message);
+    if (show_help) {
+        mvprintw(22, 1, "RED: WASD to turn   BLUE: IJKL / arrows to turn");
+        mvprintw(23, 1, "Auto-move; touch relic to collect, pass over R/B to score.");
+    } else {
+        mvprintw(22, 1, "WASD / IJKL steer | one penalty per hit; turn to resume");
+        mvprintw(23, 1, "P pause   H help   F fog   Q menu   R restart");
+    }
+    if (paused) {
+        attron(A_BOLD);
+        mvprintw(1, 56, "[PAUSED]");
+        attroff(A_BOLD);
+    }
+    refresh();
+}
+
+static int process_key(Game *g, int key, int *pause, int *help, int *restart) {
+    if (key == ERR || key == KEY_RESIZE) return 0;
+    if (key >= 0 && key < 256) key = tolower((unsigned char)key);
+    if (key == 'q') return -1;
+    if (key == 'p') { *pause = !*pause; return 0; }
+    if (key == 'h') { *help = !*help; return 0; }
+    if (key == 'f') { g->fog_enabled = !g->fog_enabled; return 0; }
+    if (key == 'r') { *restart = 1; return 0; }
+    if (*pause) return 0;
+    /* TODO P2: map W/A/S/D to heading for RED (player 0).
+       In MODE_LOCAL, map I/J/K/L (and optionally arrow keys) to
+       heading for BLUE (player 1). Keep the global controls above.
+       A single key selects heading; movement occurs on a world tick. */
+    (void)g;
+    return 0;
+}
+
+/* Returns: 0=menu, 1=replay, 2=exit program. */
+static int end_screen(const Game *g, int save_ok) {
+    timeout(100);
+    for (;;) {
+        erase();
+        if (!terminal_ready()) { small_terminal_screen(); }
+        else {
+            color_on(CP_GOLD);
+            mvprintw(2, 6, "================ ROUND COMPLETE ================");
+            color_off(CP_GOLD);
+            /* TODO P5: Show final score(s), player name(s), winner/draw
+               in two-player modes, and the game mode. */
+            mvprintw(5, 8, "Mode: %s", mode_name(g->mode));
+            mvprintw(7, 8, "Final score / winner: TODO P5");
+            mvprintw(12, 8, "%s", save_ok ?
+                     "Scores saved in leaderboard.txt" :
+                     "Unable to write leaderboard.txt (check permissions)");
+            draw_leaderboard(8, 14, 6);
+            mvprintw(23, 8, "R replay    M main menu    Q quit");
+            refresh();
+        }
+        int key = getch();
+        if (key == KEY_RESIZE) continue;
+        if (key >= 0 && key < 256) key = tolower((unsigned char)key);
+        if (key == 'r') return 1;
+        if (key == 'm') return 0;
+        if (key == 'q') return 2;
+    }
+}
+
+/* One shared movement tick. Alternate who moves first to avoid always
+   favouring RED when two robots want the same relic/cell simultaneously. */
+static void world_tick(Game *game, int tick_index) {
+    if (game->mode == MODE_SOLO) {
+        game_tick_player(game, 0);
+        return;
+    }
+    for (int n = 0; n < 2; ++n) {
+        int p = ((tick_index & 1) + n) % 2;
+        if (p == 1 && game->mode == MODE_VS_AI)
+            game_ai_step(game);
+        else
+            game_tick_player(game, p);
+    }
+}
+
+static int play_round(const Options *options, unsigned int seed) {
+    Game game;
+    game_init(&game, seed, options->mode, options->algorithm,
+              options->duration, options->fog,
+              options->name_red, options->name_blue);
+    /* PROVIDED LOOP SCAFFOLD: time limit and automatic ticks are wired up.
+       TODO P2: Read this loop and make sure your game correctly responds
+       to direction changes, pause, round end, and the current tick speed. */
+    long long started = current_milliseconds();
+    long long last_tick = started;
+    long long paused_at = 0;
+    long long paused_total = 0;
+    int paused = 0, show_help = 0, restart = 0, tick_index = 0;
+    timeout(30);
+
+    for (;;) {
+        long long now = current_milliseconds();
+        if (!terminal_ready()) {
+            if (!paused) { paused = 1; paused_at = now; }
+            small_terminal_screen();
+        }
+        int key = getch();
+        if (key == KEY_RESIZE) continue;
+        int was_paused = paused;
+        if (terminal_ready()) {
+            if (process_key(&game, key, &paused, &show_help, &restart) == -1)
+                return 0;
+            /* Drain queued presses; both humans can steer between ticks. */
+            timeout(0);
+            for (int n = 0; n < 15; ++n) {
+                key = getch();
+                if (key == ERR) break;
+                if (process_key(&game, key, &paused, &show_help, &restart) == -1)
+                    return 0;
+            }
+            timeout(30);
+        }
+        if (restart) return 1;
+        now = current_milliseconds();
+        if (!was_paused && paused) paused_at = now;
+        if (was_paused && !paused) {
+            paused_total += now - paused_at;
+            last_tick = now; /* no burst of catch-up moves after pause */
+        }
+        long long elapsed = (paused ? paused_at : now) - started - paused_total;
+        int seconds_left = options->duration - (int)(elapsed / 1000);
+        if (seconds_left < 0) seconds_left = 0;
+        if (!paused && seconds_left > 0 &&
+            now - last_tick >= game_tick_ms(&game)) {
+            world_tick(&game, tick_index++);
+            last_tick = now; /* level changes adjust the very next interval */
+        }
+        render_game(&game, seconds_left, paused, show_help);
+        if (!paused && seconds_left == 0) {
+            int saved = save_score(game.robots[0].name, game.robots[0].score,
+                                   mode_name(game.mode));
+            if (game.mode == MODE_LOCAL)
+                saved &= save_score(game.robots[1].name, game.robots[1].score,
+                                    mode_name(game.mode));
+            return end_screen(&game, saved);
+        }
+    }
+}
+
+void run_application(void) {
+    Options options = {MODE_SOLO, SEARCH_BFS, 120, 1, "RED", "BLUE"};
+    initscr();
+    cbreak();
+    noecho();
+    keypad(stdscr, TRUE);
+    curs_set(0);
+    prepare_color();
+    unsigned int seed = (unsigned int)time(NULL);
+    int exit_app = 0;
+
+    while (!exit_app && pick_mode(&options)) {
+        ask_name(options.name_red, sizeof(options.name_red), "Player RED - enter a name:");
+        if (options.mode == MODE_LOCAL)
+            ask_name(options.name_blue, sizeof(options.name_blue),
+                     "Player BLUE - enter a name:");
+        else if (options.mode == MODE_VS_AI)
+            snprintf(options.name_blue, sizeof(options.name_blue), "AI");
+        for (;;) {
+            int outcome = play_round(&options, ++seed);
+            if (outcome == 1) continue;
+            if (outcome == 2) exit_app = 1;
+            break;
+        }
+    }
+    endwin();
+}
