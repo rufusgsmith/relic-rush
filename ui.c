@@ -500,6 +500,17 @@ static int play_round(const Options *options, unsigned int seed) {
        the clock and the ticks; the round ends at 0 s (end screen) or on Q
        (menu); a world tick runs every game_tick_ms(), which gets shorter as
        the level rises. */
+    /* 3... 2... 1... GO! before the clock starts, so no round time is lost. */
+    for (int n = 3; n >= 0; --n) {
+        render_game(&game, options->duration, 0, 0);
+        attron(A_REVERSE | A_BOLD);
+        mvprintw(BOARD_Y + MAP_H / 2, BOARD_X + MAP_W / 2 - 2,
+                 n ? "  %d  " : " GO! ", n);
+        attroff(A_REVERSE | A_BOLD);
+        refresh();
+        napms(n ? 1000 : 500);
+    }
+    flushinp();   /* drop keys pressed during the countdown */
     long long started = current_milliseconds();
     long long last_tick = started;
     long long paused_at = 0;
