@@ -417,10 +417,9 @@ static int enter_cost(const Game *g, Position p) {
     return 1 + (g->trap[p.y][p.x] ? 9 : 0);
 }
 
-/* TODO P4: Complete the two small search sections below before you
-   expect this function to return meaningful routes. This interface returns
-   1 if a route exists and optionally writes its NEXT cell and total cost.
-   Each open map cell is a node with up to four neighbours. */
+/* Pathfinding with BFS (fewest steps) or Dijkstra / A* (cheapest; traps
+   cost 10). Returns 1 if a route exists and optionally writes its NEXT cell
+   and total cost. Each open map cell is a node with up to four neighbours. */
 int search_next_step(const Game *g, Position start, Position target,
                      SearchAlgorithm algorithm, Position *next, int *total_cost) {
     const Position dirs[4] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}};
@@ -509,29 +508,55 @@ int search_next_step(const Game *g, Position start, Position target,
     return 1;
 }
 
-/* TODO P4: Human vs AI (BLUE only). Called at most once on a shared
-   movement tick (same speed as RED). This project provides
-   search_next_step() AFTER completing the BFS and weighted-search TODOs
-   above. Both the search implementation and AI decision logic are assessed.
+/* Chooses BLUE's goal: its base when carrying, otherwise the active relic
+   with the cheapest route. Returns 0 if there is no reachable goal.
+   Note: the search sees the true map, even when fog is on. */
+static int ai_choose_goal(const Game *g, Position *goal) {
+    const Robot *r = &g->robots[1];
+    int best_cost = INT_MAX;
+    int found = 0;
 
-   Core behaviour (for the basic AI requirement):
-     - if carrying a relic: choose BLUE's base as the goal
-     - otherwise choose an active, reachable relic
-     - use search_next_step() to find the next neighbouring tile
-     - update heading and move at most ONE tile per shared tick
+    /* Carrying a relic: go home to deliver it. */
+    if (r->carrying > 0) {
+        *goal = r->base;
+        return 1;
+    }
+    /* Otherwise search to every active relic and keep the cheapest. */
+    for (int i = 0; i < MAX_RELICS; ++i) {
+        int cost = 0;
+        if (!g->relics[i].active) continue;
+        /* Skip relics with no route (search returns 0). */
+        if (!search_next_step(g, r->position, g->relics[i].position,
+                              g->algorithm, NULL, &cost)) continue;
+        if (cost < best_cost) {
+            best_cost = cost;
+            *goal = g->relics[i].position;
+            found = 1;
+        }
+    }
+    return found;
+}
 
-   Possible improvements (the AI need not be perfect):
-     - with fog enabled, only target relics on explored cells;
-       if none is known, explore a reachable unknown cell
-     - re-plan when walls, other players or goals change
-     - handle a blocked robot by trying a different valid heading.
-
-   Important: the supplied pathfinding helper sees the true wall/trap map.
-   Fog hides unknown relic locations from target selection, not the full map.
-   Never claim this is fully unknown-map navigation. */
+/* Human vs AI (BLUE only). Called at most once per shared tick, so the
+   AI is never faster than RED. Re-plans every tick, so it reacts when
+   walls, relics or RED change. */
 void game_ai_step(Game *g) {
     if (g->mode != MODE_VS_AI) return;
-    /* TODO P4: implement one autonomous decision and movement. */
+    Robot *r = &g->robots[1];
+    Position goal;
+    Position next;
+
+    /* Pick a goal, then ask the search for the first step towards it. */
+    if (!ai_choose_goal(g, &goal)) return;
+    if (!search_next_step(g, r->position, goal, g->algorithm, &next, NULL)) return;
+    /* next == position means we are already on the goal. */
+    if (pos_equal(next, r->position)) return;
+    /* Wait instead of bumping RED (avoids a -1 penalty every tick). */
+    if (pos_equal(next, g->robots[0].position)) return;
+
+    /* Steer towards the next cell, then move exactly one cell. */
+    game_set_heading(g, 1, next.x - r->position.x, next.y - r->position.y);
+    game_move(g, 1, r->heading.x, r->heading.y);
 }
 
 

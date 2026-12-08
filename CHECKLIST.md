@@ -26,7 +26,7 @@
 ## P4: AI
 - [x] BFS search
 - [x] Weighted search
-- [ ] AI bot moves BLUE
+- [x] AI bot moves BLUE
 
 ## P5: Scores
 - [ ] Scoreboard in side panel
