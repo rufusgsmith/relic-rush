@@ -15,7 +15,7 @@
 
 ## P3A: Relics
 - [x] Spawn relics (value 10 or 20)
-- [ ] Auto pick-up and base delivery (resolve_cell)
+- [x] Auto pick-up and base delivery (resolve_cell)
 
 ## P3B: Levels
 - [ ] Level up every 5 deliveries, add walls and traps (update_level)

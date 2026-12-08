@@ -292,17 +292,30 @@ static void update_level(Game *g) {
 
 /* Automatically act when ENTERING a reward cell or the robot's own base.
    Pickup does not score; delivery increases score and may advance the level. */
-/* TODO P3A: Apply automatic PICKUP when entering an active relic tile,
-   and automatic DROP-OFF only when the carrying robot enters ITS OWN base.
-   A delivery adds the carried relic value (10/20), increments deliveries,
-   creates one replacement relic, and may call update_level().
-   Reusing the provided game_relic_at() / spawn_relic() helps. */
 static void resolve_cell(Game *g, int player) {
-    (void)g;
-    (void)player;
-    /* TODO P3A: Write pickup/delivery logic here. */
-    (void)update_level;  /* call after a successful delivery */
-    (void)pos_equal;     /* useful helper when implementing deliveries */
+    Robot *r = &g->robots[player];
+    int relic = game_relic_at(g, r->position.x, r->position.y);
+
+    /* Pickup: only when empty-handed, because a robot carries one relic. */
+    if (relic >= 0 && r->carrying == 0) {
+        r->carrying = g->relics[relic].value;
+        g->relics[relic].active = 0; /* relic leaves the map */
+        snprintf(g->message, sizeof(g->message),
+                 "%s picked up %s. Pass over your home base to deliver!",
+                 r->name, r->carrying == 20 ? "GOLD" : "a relic");
+    }
+
+    /* Delivery: only at this robot's OWN base, and only if carrying. */
+    if (r->carrying > 0 && pos_equal(r->position, r->base)) {
+        r->score += r->carrying;
+        r->deliveries++;
+        snprintf(g->message, sizeof(g->message),
+                 "%s delivered +%d!", r->name, r->carrying);
+        /* Empty the robot, replace the relic, then check for a level up. */
+        r->carrying = 0;
+        spawn_relic(g);
+        update_level(g);
+    }
 }
 
 /* Move a robot ONE CELL in a cardinal direction.
