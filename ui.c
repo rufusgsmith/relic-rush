@@ -435,8 +435,10 @@ static int play_round(const Options *options, unsigned int seed) {
               options->duration, options->fog,
               options->name_red, options->name_blue);
     /* PROVIDED LOOP SCAFFOLD: time limit and automatic ticks are wired up.
-       TODO P2: Read this loop and make sure your game correctly responds
-       to direction changes, pause, round end, and the current tick speed. */
+       Game loop checked: keys only set the heading (process_key); P freezes
+       the clock and the ticks; the round ends at 0 s (end screen) or on Q
+       (menu); a world tick runs every game_tick_ms(), which gets shorter as
+       the level rises. */
     long long started = current_milliseconds();
     long long last_tick = started;
     long long paused_at = 0;

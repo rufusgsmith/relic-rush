@@ -11,7 +11,7 @@
 - [x] Move one cell (game_move)
 - [x] Map W/A/S/D to RED, I/J/K/L to BLUE
 - [x] Draw robot arrow (< > ^ v)
-- [ ] Check game loop handles heading, pause, round end, speed
+- [x] Check game loop handles heading, pause, round end, speed
 
 ## P3A: Relics
 - [ ] Spawn relics (value 10 or 20)
