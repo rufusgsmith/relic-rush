@@ -453,12 +453,14 @@ int search_next_step(const Game *g, Position start, Position target,
                 if (!game_walkable(g, x, y)) continue;
                 int n = cell_id(x, y);
                 if (visited[n]) continue;
-                /* TODO P4 - BFS (assessed):
-                   Mark this neighbour as visited, set its distance,
-                   remember its parent, and push it onto the queue.
-                   Use visited[n], distance[n], parent[n], queue[back++].
-                   The queue, neighbour loop, start and destination are
-                   already set up for you above. */
+                /* Mark now so the same cell is never queued twice. */
+                visited[n] = 1;
+                /* One step further from the start than the current cell. */
+                distance[n] = distance[current] + 1;
+                /* Remember where we came from, to trace the route back. */
+                parent[n] = current;
+                /* Add to the back of the queue (first in, first out). */
+                queue[back++] = n;
             }
         }
     } else {

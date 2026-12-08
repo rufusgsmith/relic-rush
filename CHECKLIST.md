@@ -24,7 +24,7 @@
 - [x] Walls, traps, robot collisions (game_move)
 
 ## P4: AI
-- [ ] BFS search
+- [x] BFS search
 - [ ] Weighted search
 - [ ] AI bot moves BLUE
 
