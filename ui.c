@@ -505,6 +505,8 @@ static int play_round(const Options *options, unsigned int seed) {
     long long paused_at = 0;
     long long paused_total = 0;
     int paused = 0, show_help = 0, restart = 0, tick_index = 0;
+    int last_level = game.level;
+    long long flash_until = 0;   /* level-up banner shows until this time */
     timeout(30);
 
     for (;;) {
@@ -543,8 +545,19 @@ static int play_round(const Options *options, unsigned int seed) {
             now - last_tick >= game_tick_ms(&game)) {
             world_tick(&game, tick_index++);
             last_tick = now; /* level changes adjust the very next interval */
+            if (game.level > last_level) {
+                last_level = game.level;
+                flash_until = now + 1500;
+            }
         }
         render_game(&game, seconds_left, paused, show_help);
+        if (now < flash_until) {
+            attron(A_REVERSE | A_BOLD);
+            mvprintw(BOARD_Y + MAP_H / 2, BOARD_X + (MAP_W - 31) / 2,
+                     "  THE VAULT SHIFTS... LEVEL %d  ", game.level);
+            attroff(A_REVERSE | A_BOLD);
+            refresh();
+        }
         if (!paused && seconds_left == 0) {
             int saved = save_score(game.robots[0].name, game.robots[0].score,
                                    mode_name(game.mode));
