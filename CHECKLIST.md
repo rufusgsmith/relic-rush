@@ -29,7 +29,7 @@
 - [x] AI bot moves BLUE
 
 ## P5: Scores
-- [ ] Scoreboard in side panel
+- [x] Scoreboard in side panel
 - [ ] Game-over screen with scores and winner
 - [ ] Save leaderboard.txt (save_score)
 

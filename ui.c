@@ -270,6 +270,26 @@ static char heading_symbol(Position heading) {
     return 'v';
 }
 
+/* Draws one player's block of the side panel, starting at row y. */
+static void draw_player_panel(const Game *g, int player, int y) {
+    const Robot *r = &g->robots[player];
+    int colour = CP_RED;
+    const char *label = "RED";
+
+    /* BLUE gets its own colour and label. */
+    if (player == 1) {
+        colour = CP_BLUE;
+        label = "BLUE";
+    }
+    color_on(colour);
+    mvprintw(y, PANEL_X, "%s: %s", label, r->name);
+    color_off(colour);
+    /* Fixed columns keep the numbers lined up. */
+    mvprintw(y + 1, PANEL_X, "Score:      %6d", r->score);
+    mvprintw(y + 2, PANEL_X, "Delivered:  %6d", r->deliveries);
+    mvprintw(y + 3, PANEL_X, "Carrying:   %6d", r->carrying);
+}
+
 static void render_game(const Game *g, int seconds_left, int paused, int show_help) {
     erase();
     if (!terminal_ready()) { small_terminal_screen(); return; }
@@ -329,11 +349,15 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
     mvhline(BOARD_Y + MAP_H, BOARD_X, '-', MAP_W);
     mvaddch(BOARD_Y + MAP_H, BOARD_X + MAP_W, '+');
 
-    /* TODO P5: Create a clear scoreboard showing name, current score,
-       deliveries and carried relic value for each active player.
-       In Human vs AI mode also show the search algorithm. */
-    mvprintw(3, PANEL_X, "SCOREBOARD - TODO P5");
-    mvprintw(5, PANEL_X, "Display player data here");
+    /* RED always plays; BLUE only in two-robot modes. */
+    draw_player_panel(g, 0, 3);
+    if (game_active_player_count(g) == 2) {
+        draw_player_panel(g, 1, 8);
+    }
+    /* In Human vs AI, show which search the AI is using. */
+    if (g->mode == MODE_VS_AI) {
+        mvprintw(12, PANEL_X, "AI search: %s", search_name(g->algorithm));
+    }
     mvprintw(13, PANEL_X, "Level: %d", g->level);
     mvprintw(14, PANEL_X, "LEGEND");
     mvprintw(15, PANEL_X, "* relic +10");
