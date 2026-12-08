@@ -154,18 +154,35 @@ static int load_scores(ScoreEntry *scores, int capacity) {
     return count;
 }
 
-/* TODO P5: Update leaderboard.txt using file I/O.
-   Store at most MAX_LEADERBOARD entries ordered by score (descending).
-   Handle a missing/empty file and possible file-open errors gracefully.
-   load_scores() and score_compare() above are helpers. */
+/* Adds one result to leaderboard.txt and keeps the top
+   MAX_LEADERBOARD scores, highest first. Returns 1 on success, 0 if the
+   file cannot be written. */
 static int save_score(const char *name, int score, const char *mode) {
-    (void)name;
-    (void)score;
-    (void)mode;
-    /* TODO P5: append the new result, sort and write the top 10.
-       Useful functions: load_scores(), qsort(), fopen(), fprintf(), fclose().
-       Return 1 on success; 0 if the file cannot be written. */
-    return 0;
+    /* One spare slot so the new score fits before we cut back to 10. */
+    ScoreEntry scores[MAX_LEADERBOARD + 1] = {0};
+    int count = load_scores(scores, MAX_LEADERBOARD); /* 0 if no file yet */
+    FILE *file = NULL;
+
+    /* Add the new result at the end of the list. */
+    scores[count].score = score;
+    snprintf(scores[count].name, sizeof(scores[count].name), "%s", name);
+    snprintf(scores[count].mode, sizeof(scores[count].mode), "%s", mode);
+    count++;
+
+    /* Sort highest first, then keep only the top 10. */
+    qsort(scores, (size_t)count, sizeof(scores[0]), score_compare);
+    if (count > MAX_LEADERBOARD) count = MAX_LEADERBOARD;
+
+    /* "w" rewrites the whole file; fail gracefully if it cannot open. */
+    file = fopen("leaderboard.txt", "w");
+    if (!file) return 0;
+    /* Same tab-separated format that load_scores() reads back. */
+    for (int i = 0; i < count; ++i) {
+        fprintf(file, "%d\t%s\t%s\n",
+                scores[i].score, scores[i].name, scores[i].mode);
+    }
+    fclose(file);
+    return 1;
 }
 
 static void draw_leaderboard(int x, int y, int max_rows) {
@@ -179,8 +196,7 @@ static void draw_leaderboard(int x, int y, int max_rows) {
     }
 }
 
-/* TODO P1: Customise the opening screen with clear instructions,
-   the three available modes and controls. A sample menu is provided. */
+/* Home screen: title, the three modes, options and controls. */
 static void draw_menu(const Options *options) {
     erase();
     if (!terminal_ready()) {
