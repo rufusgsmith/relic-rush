@@ -339,9 +339,8 @@ int game_tick_player(Game *g, int player) {
     if (player < 0 || player >= game_active_player_count(g)) return 0;
     Robot *r = &g->robots[player];
     if (r->blocked) return 0;
-    /* TODO P2: call game_move(g, player, r->heading.x, r->heading.y). */
-    return 0;
-
+    /* Keep rolling in the current heading without a key press. */
+    return game_move(g, player, r->heading.x, r->heading.y);
 }
 
 
