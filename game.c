@@ -281,13 +281,27 @@ int game_tick_ms(const Game *g) {
     return tick_ms[level - 1];
 }
 
-/* TODO P3B: Each 5 combined deliveries raises the common level (up to MAX_LEVEL).
-   Use generate_ruins() and spawn_traps() to ADD obstacles without
-   disconnecting the map. Helper functions are provided above. */
+/* Every 5 combined deliveries raises the shared level (up to MAX_LEVEL).
+   generate_ruins() and spawn_traps() only ADD obstacles and never
+   disconnect the map, so the existing map is kept. */
 static void update_level(Game *g) {
-    (void)g;
-    /* TODO P3B: calculate level from combined deliveries;
-       increase wall/trap targets at each level; do not remove existing walls. */
+    /* Both robots' deliveries count (BLUE's stays 0 in Solo). */
+    int total_deliveries = g->robots[0].deliveries + g->robots[1].deliveries;
+    int new_level = 1 + total_deliveries / DELIVERIES_PER_LEVEL;
+
+    /* Never go above the top level. */
+    if (new_level > MAX_LEVEL) new_level = MAX_LEVEL;
+    /* Nothing to do unless the level actually goes up. */
+    if (new_level <= g->level) return;
+    g->level = new_level;
+
+    /* Suggested table: 24 walls +20 per level, 4 traps +4 per level.
+       game_tick_ms() reads g->level, so the game also speeds up. */
+    generate_ruins(g, 24 + 20 * (new_level - 1));
+    spawn_traps(g, 4 * new_level);
+    snprintf(g->message, sizeof(g->message),
+             "LEVEL %d! The vault shifts: more walls, more traps, faster.",
+             new_level);
 }
 
 /* Automatically act when ENTERING a reward cell or the robot's own base.

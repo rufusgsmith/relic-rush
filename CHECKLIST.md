@@ -18,7 +18,7 @@
 - [x] Auto pick-up and base delivery (resolve_cell)
 
 ## P3B: Levels
-- [ ] Level up every 5 deliveries, add walls and traps (update_level)
+- [x] Level up every 5 deliveries, add walls and traps (update_level)
 
 ## P3C: Obstacles
 - [x] Walls, traps, robot collisions (game_move)
