@@ -362,11 +362,19 @@ static int process_key(Game *g, int key, int *pause, int *help, int *restart) {
     if (key == 'f') { g->fog_enabled = !g->fog_enabled; return 0; }
     if (key == 'r') { *restart = 1; return 0; }
     if (*pause) return 0;
-    /* TODO P2: map W/A/S/D to heading for RED (player 0).
-       In MODE_LOCAL, map I/J/K/L (and optionally arrow keys) to
-       heading for BLUE (player 1). Keep the global controls above.
-       A single key selects heading; movement occurs on a world tick. */
-    (void)g;
+    /* Keys only change the heading; world_tick() does the moving.
+       RED (player 0) steers with W A S D in every mode. */
+    if (key == 'w') game_set_heading(g, 0, 0, -1);
+    else if (key == 'a') game_set_heading(g, 0, -1, 0);
+    else if (key == 's') game_set_heading(g, 0, 0, 1);
+    else if (key == 'd') game_set_heading(g, 0, 1, 0);
+    /* A human BLUE only exists in 2 Players mode (the AI steers itself). */
+    if (g->mode == MODE_LOCAL) {
+        if (key == 'i' || key == KEY_UP) game_set_heading(g, 1, 0, -1);
+        else if (key == 'j' || key == KEY_LEFT) game_set_heading(g, 1, -1, 0);
+        else if (key == 'k' || key == KEY_DOWN) game_set_heading(g, 1, 0, 1);
+        else if (key == 'l' || key == KEY_RIGHT) game_set_heading(g, 1, 1, 0);
+    }
     return 0;
 }
 
