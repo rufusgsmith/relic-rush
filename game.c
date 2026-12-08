@@ -252,8 +252,14 @@ int game_set_heading(Game *g, int player, int dx, int dy) {
     if (player < 0 || player >= game_active_player_count(g) ||
         (dx == 0 && dy == 0) || (dx != 0 && dy != 0) ||
         dx < -1 || dx > 1 || dy < -1 || dy > 1) return 0;
-    /* TODO P2: update g->robots[player].heading and blocked. */
-    return 0;
+    Robot *r = &g->robots[player];
+    if (r->heading.x == dx && r->heading.y == dy) {
+        return 0;
+    }
+
+    r->heading = (Position){dx, dy};
+    r->blocked = 0;
+    return 1;
 }
 
 int game_count_walls(const Game *g) {

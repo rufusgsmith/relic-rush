@@ -6,7 +6,7 @@
 - [x] Enable menu options 2 and 3 (pick_mode)
 
 ## P2: Movement
-- [ ] Change heading on key press (game_set_heading)
+- [x] Change heading on key press (game_set_heading)
 - [ ] Move one step per world tick (game_tick_player)
 - [ ] Move one cell (game_move)
 - [ ] Map W/A/S/D to RED, I/J/K/L to BLUE
