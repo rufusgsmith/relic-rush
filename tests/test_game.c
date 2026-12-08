@@ -20,6 +20,7 @@ static void place(Game *g, int player, int x, int y, int dx, int dy) {
     g->robots[player].position = (Position){x, y};
     g->robots[player].heading = (Position){dx, dy};
     g->robots[player].blocked = 0;
+    g->robots[player].vertical_wait = 0;
 }
 
 static void test_init(void) {
@@ -80,6 +81,25 @@ static void test_tick_moves_one_cell(void) {
     assert(g.robots[0].position.x == 11 && g.robots[0].position.y == 5);
     assert(game_tick_player(&g, 0) == 1);
     assert(g.robots[0].position.y == 6);
+}
+
+static void test_vertical_half_speed(void) {
+    Game g;
+    empty_game(&g, MODE_SOLO);
+    /* Sideways: one cell every tick. */
+    place(&g, 0, 10, 5, 1, 0);
+    for (int i = 0; i < 6; ++i) game_tick_player(&g, 0);
+    assert(g.robots[0].position.x == 16);
+    /* Up/down: first step straight away, then one cell every other tick. */
+    place(&g, 0, 10, 2, 0, 1);
+    assert(game_tick_player(&g, 0) == 1 && g.robots[0].position.y == 3);
+    assert(game_tick_player(&g, 0) == 0 && g.robots[0].position.y == 3);
+    for (int i = 0; i < 4; ++i) game_tick_player(&g, 0);
+    assert(g.robots[0].position.y == 5);
+    /* Turning sideways goes back to full speed on the next tick. */
+    game_set_heading(&g, 0, 1, 0);
+    assert(game_tick_player(&g, 0) == 1);
+    assert(game_tick_player(&g, 0) == 1);
 }
 
 static void test_wall_penalty_once(void) {
@@ -317,6 +337,7 @@ int main(void) {
     RUN(test_default_names);
     RUN(test_set_heading);
     RUN(test_tick_moves_one_cell);
+    RUN(test_vertical_half_speed);
     RUN(test_wall_penalty_once);
     RUN(test_map_edge_is_a_wall);
     RUN(test_robot_collision);

@@ -12,7 +12,7 @@
 - [x] Map W/A/S/D to RED, I/J/K/L to BLUE
 - [x] Draw robot arrow (< > ^ v)
 - [x] Check game loop handles heading, pause, round end, speed
-- [ ] Make vertical speed look equal to horizontal (terminal cells are taller than wide)
+- [x] Make vertical speed look equal to horizontal (terminal cells are taller than wide)
 
 ## P3A: Relics
 - [x] Spawn relics (value 10 or 20)

@@ -388,6 +388,18 @@ int game_move(Game *g, int player, int dx, int dy) {
     return 1;
 }
 
+/* Terminal cells are about twice as tall as they are wide, so a vertical
+   step only happens every other tick to look the same speed as a
+   horizontal one. Returns 1 when this tick's step should be skipped. */
+static int skip_vertical_tick(Robot *r) {
+    if (r->heading.y == 0) {
+        r->vertical_wait = 0;
+        return 0;
+    }
+    r->vertical_wait = !r->vertical_wait;
+    return !r->vertical_wait;
+}
+
 /* During each world tick, move in the CURRENT heading without
    requiring another key press; stop while blocked until a DIFFERENT
    heading is selected. Keep one movement opportunity per player per tick. */
@@ -395,6 +407,7 @@ int game_tick_player(Game *g, int player) {
     if (player < 0 || player >= game_active_player_count(g)) return 0;
     Robot *r = &g->robots[player];
     if (r->blocked) return 0;
+    if (skip_vertical_tick(r)) return 0;
     /* Keep rolling in the current heading without a key press. */
     return game_move(g, player, r->heading.x, r->heading.y);
 }
@@ -556,6 +569,7 @@ void game_ai_step(Game *g) {
 
     /* Steer towards the next cell, then move exactly one cell. */
     game_set_heading(g, 1, next.x - r->position.x, next.y - r->position.y);
+    if (skip_vertical_tick(r)) return;   /* same vertical pace as humans */
     game_move(g, 1, r->heading.x, r->heading.y);
 }
 
