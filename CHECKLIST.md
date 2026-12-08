@@ -1,7 +1,7 @@
 # Relic Rush checklist
 
 ## P1: Names and menu
-- [ ] Ask for player name (ask_name)
+- [x] Ask for player name (ask_name)
 - [ ] Customise home screen (draw_menu)
 - [ ] Enable menu options 2 and 3 (pick_mode)
 

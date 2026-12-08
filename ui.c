@@ -107,15 +107,27 @@ static void sanitize_name(char *str) {
     }
 }
 
-/* TODO P1: Ask for a player's name, validate/sanitize it and store it
-   in `name` (max size-1 chars, null terminated). Enter may keep the default.
-   `sanitize_name` above is a provided helper you may reuse. */
+/* Ask for a player's name; Enter on an empty line keeps the current one. */
 static void ask_name(char *name, size_t size, const char *prompt) {
-    (void)name;
-    (void)size;
-    (void)prompt;
-    (void)sanitize_name;  /* remove when implementing name entry */
-    /* TODO P1: display a prompt and call getnstr() safely. */
+    char input[64] = "";
+    int max = (int)(size - 1 < sizeof(input) - 1 ? size - 1 : sizeof(input) - 1);
+
+    clear();
+    mvprintw(5, 8, "%s", prompt);
+    mvprintw(6, 8, "(max %d chars, Enter keeps \"%s\")", max, name);
+    mvprintw(8, 8, "> ");
+    refresh();
+
+    timeout(-1); /* menus leave input non-blocking; getnstr must wait */
+    echo();
+    curs_set(1);
+    int ok = getnstr(input, max);
+    noecho();
+    curs_set(0);
+
+    if (ok == ERR || input[0] == '\0') return;
+    sanitize_name(input);
+    snprintf(name, size, "%s", input);
 }
 
 static int score_compare(const void *a, const void *b) {
