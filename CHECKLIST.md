@@ -8,7 +8,7 @@
 ## P2: Movement
 - [x] Change heading on key press (game_set_heading)
 - [x] Move one step per world tick (game_tick_player)
-- [ ] Move one cell (game_move)
+- [x] Move one cell (game_move)
 - [ ] Map W/A/S/D to RED, I/J/K/L to BLUE
 - [ ] Draw robot arrow (< > ^ v)
 - [ ] Check game loop handles heading, pause, round end, speed
@@ -21,7 +21,7 @@
 - [ ] Level up every 5 deliveries, add walls and traps (update_level)
 
 ## P3C: Obstacles
-- [ ] Walls, traps, robot collisions (game_move)
+- [x] Walls, traps, robot collisions (game_move)
 
 ## P4: AI
 - [ ] BFS search

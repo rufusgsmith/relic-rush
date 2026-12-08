@@ -308,15 +308,14 @@ static void resolve_cell(Game *g, int player) {
     (void)pos_equal;     /* useful helper when implementing deliveries */
 }
 
-/* TODO P2/P3A/P3C: Move a robot ONE CELL in a cardinal direction.
+/* Move a robot ONE CELL in a cardinal direction.
    Suggested order: validate direction, check wall / opponent, apply a
    one-time penalty and mark blocked, or move; then handle traps, reveal
    the map and resolve pickup / delivery.
    - wall/boundary -2; other robot -1; entering a trap -4
    - do not move into walls or another robot
    - traversing traps is allowed; scores may be negative
-   - game_tick_player() must prevent repeated impact penalties.
-   The placeholder deliberately does not move a robot yet. */
+   - game_tick_player() must prevent repeated impact penalties. */
 int game_move(Game *g, int player, int dx, int dy) {
     if (player < 0 || player >= game_active_player_count(g) ||
         (dx == 0 && dy == 0) || (dx != 0 && dy != 0) ||
@@ -324,12 +323,45 @@ int game_move(Game *g, int player, int dx, int dy) {
     Robot *r = &g->robots[player];
     int target_x = r->position.x + dx;
     int target_y = r->position.y + dy;
-    (void)target_x;
-    (void)target_y;
-    /* TODO P2/P3A/P3C: implement movement, collision and trap logic.
-       After a successful move: game_reveal(g); resolve_cell(g, player); */
-    (void)resolve_cell;  /* remove when implementing movement */
-    return 0;
+
+    /* Wall or edge of the map: lose 2 once, then stay stopped.
+       blocked = 1 makes game_tick_player() skip us until the heading changes. */
+    if (!game_walkable(g, target_x, target_y)) {
+        r->score -= 2;
+        r->blocked = 1;
+        snprintf(g->message, sizeof(g->message),
+                 "%s hit a wall! -2. Turn to move again.", r->name);
+        return 0;
+    }
+
+    /* The other robot only exists in two-robot modes. */
+    if (game_active_player_count(g) == 2) {
+        Position target = {target_x, target_y};
+        /* Same rule as a wall, but the penalty is 1. */
+        if (pos_equal(target, g->robots[1 - player].position)) {
+            r->score -= 1;
+            r->blocked = 1;
+            snprintf(g->message, sizeof(g->message),
+                     "%s bumped into the other robot! -1.", r->name);
+            return 0;
+        }
+    }
+
+    /* The cell is free, so take the step. */
+    r->position.x = target_x;
+    r->position.y = target_y;
+
+    /* Traps can be crossed: lose 4 but do NOT stop. */
+    if (g->trap[target_y][target_x]) {
+        r->score -= 4;
+        snprintf(g->message, sizeof(g->message),
+                 "%s stepped on a trap! -4.", r->name);
+    }
+
+    /* Light up the fog around the new cell, then do pickup / delivery. */
+    game_reveal(g);
+    resolve_cell(g, player);
+    return 1;
 }
 
 /* TODO P2: During each world tick, move in the CURRENT heading without
