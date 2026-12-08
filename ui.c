@@ -417,10 +417,25 @@ static int end_screen(const Game *g, int save_ok) {
             color_on(CP_GOLD);
             mvprintw(2, 6, "================ ROUND COMPLETE ================");
             color_off(CP_GOLD);
-            /* TODO P5: Show final score(s), player name(s), winner/draw
-               in two-player modes, and the game mode. */
             mvprintw(5, 8, "Mode: %s", mode_name(g->mode));
-            mvprintw(7, 8, "Final score / winner: TODO P5");
+            /* RED always played, so always show its result. */
+            mvprintw(7, 8, "RED   %-19s %5d pts (%d deliveries)",
+                     g->robots[0].name, g->robots[0].score,
+                     g->robots[0].deliveries);
+            /* Two-robot modes: show BLUE and name the winner. */
+            if (game_active_player_count(g) == 2) {
+                mvprintw(8, 8, "BLUE  %-19s %5d pts (%d deliveries)",
+                         g->robots[1].name, g->robots[1].score,
+                         g->robots[1].deliveries);
+                /* Higher score wins; equal scores are a draw. */
+                if (g->robots[0].score > g->robots[1].score) {
+                    mvprintw(10, 8, "WINNER: %s", g->robots[0].name);
+                } else if (g->robots[1].score > g->robots[0].score) {
+                    mvprintw(10, 8, "WINNER: %s", g->robots[1].name);
+                } else {
+                    mvprintw(10, 8, "DRAW!");
+                }
+            }
             mvprintw(12, 8, "%s", save_ok ?
                      "Scores saved in leaderboard.txt" :
                      "Unable to write leaderboard.txt (check permissions)");

@@ -30,7 +30,7 @@
 
 ## P5: Scores
 - [x] Scoreboard in side panel
-- [ ] Game-over screen with scores and winner
+- [x] Game-over screen with scores and winner
 - [ ] Save leaderboard.txt (save_score)
 
 ## P6: Extras
