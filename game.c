@@ -485,12 +485,10 @@ int search_next_step(const Game *g, Position start, Position target,
                 int n = cell_id(npos.x, npos.y);
                 int cost = distance[current] + enter_cost(g, npos);
                 if (!visited[n] && cost < distance[n]) {
-                    /* TODO P4 - WEIGHTED SEARCH (assessed):
-                       Relax this edge by updating distance[n] and
-                       parent[n] when a cheaper route has been found.
-                       cost is already calculated using enter_cost().
-                       The array-selection loop above supports Dijkstra
-                       (h = 0) and A* (Manhattan heuristic). */
+                    /* Cheaper route found: keep its cost ("relax" the edge). */
+                    distance[n] = cost;
+                    /* Remember where we came from, to trace the route back. */
+                    parent[n] = current;
                 }
             }
         }
