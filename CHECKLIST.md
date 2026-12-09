@@ -42,4 +42,4 @@
   - [x] Last 10 seconds panic mode: timer turns red and blinks, tick speeds up slightly
 - [x] Code quality
 - [x] Testing
-- [ ] Check for memory leaks with valgrind on Linux (full game, not just tests)
+- [x] Check for memory leaks with valgrind on Linux (full game, not just tests)

@@ -91,3 +91,5 @@ Extras:
 - Panic mode: in the last 10 s the timer flashes red and the game speeds up.
 - Round length 90 / 120 / 180 s.
 - Unit tests: "make test".
+- Memory checked with valgrind on Ubuntu: 0 bytes definitely lost (the only
+  "possibly lost" blocks come from ncurses initscr, not the game code).
