@@ -28,7 +28,7 @@ typedef struct {
     Position base;
     Position heading;       /* Cardinal direction, moves automatically each tick. */
     int blocked;            /* A hit stops motion until heading changes. */
-    int vertical_wait;      /* 1 = skip the next vertical step (cells are ~2x taller than wide) */
+    int vertical_wait;      /* toggles each vertical tick, see skip_vertical_tick() */
     int score;
     int carrying;          /* 0 when empty, otherwise treasure value */
     int deliveries;

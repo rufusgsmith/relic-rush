@@ -31,7 +31,7 @@ Files:
 
 ## Controls
 
-> **Note:** Robots move automatically—keys only change their direction.
+Robots move on their own, the keys only change which way they're heading.
 
 ### Main Menu
 
@@ -83,8 +83,7 @@ Drive over a relic to pick it up (**one at a time**), then drive over **your own
 
 ### Level Progression
 
-* **Level Up.** Every **5 deliveries** (both players combined) increases the level, up to a maximum of **Level 5**.
-* **Difficulty Scaling.** Each new level adds more walls and traps while increasing game speed (tick rate speeds up from `400 ms` to `190 ms`).
+Every 3 deliveries (both players combined) the level goes up, to a maximum of level 5. Each level adds more walls and traps and makes the game faster (the tick goes from 400 ms down to 190 ms).
 
 
 
@@ -94,7 +93,7 @@ Core:
 - Player names, title screen and all three game modes.
 - One cell per tick in the robot's heading (with arrows showing direction).
 - Six relics (10 or 20 points) with auto pick-up, deliver to own base.
-- Level up every 5 deliveries: more walls and traps
+- Level up every 3 deliveries: more walls and traps
 - Penalties for collisions: wall -2, player -1, trap -4.
 - Pathfinding: BFS, Dijkstra.
 - AI robot (BLUE) chases the cheapest relic and avoids RED.
@@ -102,7 +101,7 @@ Core:
 - HUD, game-over screen with winner and leaderboard.txt.
 
 Extras:
-- Fog: OFF / EXPLORE (fog clears as you move) / FOG OF WAR (fog stays as you move).
+- Fog: OFF / EXPLORE (fog clears as you move and stays cleared) / FOG OF WAR (you only see the area around the robots, fog comes back behind you).
 - 3-2-1-GO countdown before each round.
 - Level up flash banner.
 - Panic mode: in the last 10 s the timer flashes red and the game speeds up.

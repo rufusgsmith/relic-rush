@@ -1,7 +1,6 @@
-#include <limits.h>   /* INT_MAX in search */
-#include <stdio.h>    /* snprintf for g->message */
-#include <stdlib.h>   /* abs */
-#include <string.h>   /* memset */
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "game.h"
 
@@ -145,9 +144,8 @@ static int free_for_object(const Game *g, int x, int y) {
     return 1;
 }
 
-/* Adds ONE relic in a random free cell (free_for_object() keeps it off
-   walls, traps, robots, bases and other relics). game_init() calls this
-   MAX_RELICS times, and resolve_cell() calls it after every delivery. */
+/* adds one relic in a random free cell. called MAX_RELICS times at the
+   start and once after each delivery so there's always 6 on the map */
 static void spawn_relic(Game *g) {
     int slot = -1;
     for (int i = 0; i < MAX_RELICS; ++i) {
@@ -163,16 +161,14 @@ static void spawn_relic(Game *g) {
         int y = random_range(g, 1, MAP_H - 2);
         if (!free_for_object(g, x, y)) continue;
 
-        /* Store where the new relic is. */
         g->relics[slot].position.x = x;
         g->relics[slot].position.y = y;
-        /* About 1 in 4 relics is gold ($ = 20), the rest are normal (* = 10). */
+        /* roughly 1 in 4 is gold, any more and normal relics weren't worth going for */
         if (random_range(g, 1, 4) == 1) {
             g->relics[slot].value = 20;
         } else {
             g->relics[slot].value = 10;
         }
-        /* Turn the slot on, then stop so only ONE relic is added. */
         g->relics[slot].active = 1;
         return;
     }
@@ -196,7 +192,8 @@ static void spawn_traps(Game *g, int target_traps) {
    Shared explored map; it remembers tiles previously seen. The search code
    still has access to the FULL wall/trap map, even while fog is enabled. */
 void game_reveal(Game *g) {
-    /* Fog of war (fog 2): forget old cells, only show what robots see now. */
+    /* fog mode 2 (fog of war): wipe what was seen before so only the area
+       around the robots is visible, explore mode keeps it */
     if (g->fog_enabled == 2) memset(g->explored, 0, sizeof(g->explored));
     for (int p = 0; p < game_active_player_count(g); ++p) {
         Position robot = g->robots[p].position;
@@ -283,22 +280,22 @@ int game_tick_ms(const Game *g) {
     return tick_ms[level - 1];
 }
 
-/* Every 5 combined deliveries raises the shared level (up to MAX_LEVEL).
+/* Every 3 combined deliveries raises the shared level (up to MAX_LEVEL).
    generate_ruins() and spawn_traps() only ADD obstacles and never
    disconnect the map, so the existing map is kept. */
 static void update_level(Game *g) {
-    /* Both robots' deliveries count (BLUE's stays 0 in Solo). */
+    /* both robots count towards the level, in solo blue just stays on 0 */
     int total_deliveries = g->robots[0].deliveries + g->robots[1].deliveries;
     int new_level = 1 + total_deliveries / DELIVERIES_PER_LEVEL;
 
-    /* Never go above the top level. */
     if (new_level > MAX_LEVEL) new_level = MAX_LEVEL;
-    /* Nothing to do unless the level actually goes up. */
+    /* only regenerate when the level goes up, otherwise every delivery
+       would add more walls */
     if (new_level <= g->level) return;
     g->level = new_level;
 
-    /* Suggested table: 24 walls +20 per level, 4 traps +4 per level.
-       game_tick_ms() reads g->level, so the game also speeds up. */
+    /* 24 walls +20 per level and 4 traps +4 per level. tick speed comes
+       from g->level in game_tick_ms() so nothing else to do for that */
     generate_ruins(g, 24 + 20 * (new_level - 1));
     spawn_traps(g, 4 * new_level);
     snprintf(g->message, sizeof(g->message),
@@ -312,22 +309,21 @@ static void resolve_cell(Game *g, int player) {
     Robot *r = &g->robots[player];
     int relic = game_relic_at(g, r->position.x, r->position.y);
 
-    /* Pickup: only when empty-handed, because a robot carries one relic. */
+    /* can only carry one at a time, so if already carrying just drive over it */
     if (relic >= 0 && r->carrying == 0) {
         r->carrying = g->relics[relic].value;
-        g->relics[relic].active = 0; /* relic leaves the map */
+        g->relics[relic].active = 0;
         snprintf(g->message, sizeof(g->message),
                  "%s picked up %s. Pass over your home base to deliver!",
                  r->name, r->carrying == 20 ? "GOLD" : "a relic");
     }
 
-    /* Delivery: only at this robot's OWN base, and only if carrying. */
+    /* has to be your own base, the other one doesn't count */
     if (r->carrying > 0 && pos_equal(r->position, r->base)) {
         r->score += r->carrying;
         r->deliveries++;
         snprintf(g->message, sizeof(g->message),
                  "%s delivered +%d!", r->name, r->carrying);
-        /* Empty the robot, replace the relic, then check for a level up. */
         r->carrying = 0;
         spawn_relic(g);
         update_level(g);
@@ -350,8 +346,8 @@ int game_move(Game *g, int player, int dx, int dy) {
     int target_x = r->position.x + dx;
     int target_y = r->position.y + dy;
 
-    /* Wall or edge of the map: lose 2 once, then stay stopped.
-       blocked = 1 makes game_tick_player() skip us until the heading changes. */
+    /* wall or edge: -2. setting blocked stops game_tick_player() moving us
+       again until the heading changes, otherwise it'd be -2 every tick */
     if (!game_walkable(g, target_x, target_y)) {
         r->score -= 2;
         r->blocked = 1;
@@ -360,10 +356,10 @@ int game_move(Game *g, int player, int dx, int dy) {
         return 0;
     }
 
-    /* The other robot only exists in two-robot modes. */
+    /* in solo the blue robot isn't on the map so skip this */
     if (game_active_player_count(g) == 2) {
         Position target = {target_x, target_y};
-        /* Same rule as a wall, but the penalty is 1. */
+        /* same as hitting a wall but only -1 */
         if (pos_equal(target, g->robots[1 - player].position)) {
             r->score -= 1;
             r->blocked = 1;
@@ -373,26 +369,24 @@ int game_move(Game *g, int player, int dx, int dy) {
         }
     }
 
-    /* The cell is free, so take the step. */
     r->position.x = target_x;
     r->position.y = target_y;
 
-    /* Traps can be crossed: lose 4 but do NOT stop. */
+    /* traps dont stop you, you just lose 4 */
     if (g->trap[target_y][target_x]) {
         r->score -= 4;
         snprintf(g->message, sizeof(g->message),
                  "%s stepped on a trap! -4.", r->name);
     }
 
-    /* Light up the fog around the new cell, then do pickup / delivery. */
     game_reveal(g);
     resolve_cell(g, player);
     return 1;
 }
 
-/* Terminal cells are about twice as tall as they are wide, so a vertical
-   step only happens every other tick to look the same speed as a
-   horizontal one. Returns 1 when this tick's step should be skipped. */
+/* terminal characters are about twice as tall as they are wide, so moving
+   up/down every tick looked way faster than left/right. this skips every
+   other vertical step. returns 1 if this tick should be skipped */
 static int skip_vertical_tick(Robot *r) {
     if (r->heading.y == 0) {
         r->vertical_wait = 0;
@@ -410,7 +404,6 @@ int game_tick_player(Game *g, int player) {
     Robot *r = &g->robots[player];
     if (r->blocked) return 0;
     if (skip_vertical_tick(r)) return 0;
-    /* Keep rolling in the current heading without a key press. */
     return game_move(g, player, r->heading.x, r->heading.y);
 }
 
@@ -464,13 +457,11 @@ int search_next_step(const Game *g, Position start, Position target,
                 if (!game_walkable(g, x, y)) continue;
                 int n = cell_id(x, y);
                 if (visited[n]) continue;
-                /* Mark now so the same cell is never queued twice. */
+                /* mark it when it's queued not when it's popped, or the same
+                   cell can end up in the queue more than once */
                 visited[n] = 1;
-                /* One step further from the start than the current cell. */
                 distance[n] = distance[current] + 1;
-                /* Remember where we came from, to trace the route back. */
-                parent[n] = current;
-                /* Add to the back of the queue (first in, first out). */
+                parent[n] = current;   /* used to walk the path back at the end */
                 queue[back++] = n;
             }
         }
@@ -493,9 +484,8 @@ int search_next_step(const Game *g, Position start, Position target,
                 int n = cell_id(npos.x, npos.y);
                 int cost = distance[current] + enter_cost(g, npos);
                 if (!visited[n] && cost < distance[n]) {
-                    /* Cheaper route found: keep its cost ("relax" the edge). */
+                    /* found a cheaper way to n */
                     distance[n] = cost;
-                    /* Remember where we came from, to trace the route back. */
                     parent[n] = current;
                 }
             }
@@ -517,24 +507,23 @@ int search_next_step(const Game *g, Position start, Position target,
     return 1;
 }
 
-/* Chooses BLUE's goal: its base when carrying, otherwise the active relic
-   with the cheapest route. Returns 0 if there is no reachable goal.
-   Note: the search sees the true map, even when fog is on. */
+/* picks where the ai should go. if it's carrying something it heads home,
+   otherwise it runs the search to every relic and takes the cheapest one
+   (not just the closest in a straight line, a relic behind a wall can be far).
+   returns 0 if nothing is reachable. the search uses the real map even with
+   fog on, so the ai isnt affected by fog */
 static int ai_choose_goal(const Game *g, Position *goal) {
     const Robot *r = &g->robots[1];
     int best_cost = INT_MAX;
     int found = 0;
 
-    /* Carrying a relic: go home to deliver it. */
     if (r->carrying > 0) {
         *goal = r->base;
         return 1;
     }
-    /* Otherwise search to every active relic and keep the cheapest. */
     for (int i = 0; i < MAX_RELICS; ++i) {
         int cost = 0;
         if (!g->relics[i].active) continue;
-        /* Skip relics with no route (search returns 0). */
         if (!search_next_step(g, r->position, g->relics[i].position,
                               g->algorithm, NULL, &cost)) continue;
         if (cost < best_cost) {
@@ -555,17 +544,15 @@ void game_ai_step(Game *g) {
     Position goal;
     Position next;
 
-    /* Pick a goal, then ask the search for the first step towards it. */
     if (!ai_choose_goal(g, &goal)) return;
     if (!search_next_step(g, r->position, goal, g->algorithm, &next, NULL)) return;
-    /* next == position means we are already on the goal. */
+    /* already standing on the goal */
     if (pos_equal(next, r->position)) return;
-    /* Wait instead of bumping RED (avoids a -1 penalty every tick). */
+    /* if red is in the way just wait, walking into it costs -1 */
     if (pos_equal(next, g->robots[0].position)) return;
 
-    /* Steer towards the next cell, then move exactly one cell. */
     game_set_heading(g, 1, next.x - r->position.x, next.y - r->position.y);
-    if (skip_vertical_tick(r)) return;   /* same vertical pace as humans */
+    if (skip_vertical_tick(r)) return;   /* so the ai isn't faster vertically than red */
     game_move(g, 1, r->heading.x, r->heading.y);
 }
 

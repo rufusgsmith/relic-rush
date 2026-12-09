@@ -52,7 +52,8 @@ static const char *search_name(SearchAlgorithm algorithm) {
     return "Unknown";
 }
 
-/* Fog settings: 0 off, 1 explore (stays revealed), 2 fog of war. */
+/* fog: 0 = off, 1 = explore (map stays revealed once seen), 2 = fog of war
+   (only around the robots right now) */
 static const char *fog_name(int fog) {
     static const char *names[] = {"OFF", "EXPLORE", "FOG OF WAR"};
     return names[fog];
@@ -112,7 +113,7 @@ static void sanitize_name(char *str) {
     }
 }
 
-/* Ask for a player's name; Enter on an empty line keeps the current one. */
+/* asks for a name, pressing enter with nothing typed keeps the old one */
 static void ask_name(char *name, size_t size, const char *prompt) {
     char input[64] = "";
     int max = (int)(size - 1 < sizeof(input) - 1 ? size - 1 : sizeof(input) - 1);
@@ -123,7 +124,7 @@ static void ask_name(char *name, size_t size, const char *prompt) {
     mvprintw(8, 8, "> ");
     refresh();
 
-    timeout(-1); /* menus leave input non-blocking; getnstr must wait */
+    timeout(-1); /* menu sets a timeout on getch, getnstr needs to block */
     echo();
     curs_set(1);
     int ok = getnstr(input, max);
@@ -159,29 +160,27 @@ static int load_scores(ScoreEntry *scores, int capacity) {
     return count;
 }
 
-/* Adds one result to leaderboard.txt and keeps the top
-   MAX_LEADERBOARD scores, highest first. Returns 1 on success, 0 if the
-   file cannot be written. */
+/* adds a score to leaderboard.txt, keeps the top 10.
+   returns 0 if the file couldnt be written */
 static int save_score(const char *name, int score, const char *mode) {
-    /* One spare slot so the new score fits before we cut back to 10. */
+    /* +1 so theres room for the new score before cutting back to 10 */
     ScoreEntry scores[MAX_LEADERBOARD + 1] = {0};
-    int count = load_scores(scores, MAX_LEADERBOARD); /* 0 if no file yet */
+    int count = load_scores(scores, MAX_LEADERBOARD); /* 0 on first run, no file yet */
     FILE *file = NULL;
 
-    /* Add the new result at the end of the list. */
     scores[count].score = score;
     snprintf(scores[count].name, sizeof(scores[count].name), "%s", name);
     snprintf(scores[count].mode, sizeof(scores[count].mode), "%s", mode);
     count++;
 
-    /* Sort highest first, then keep only the top 10. */
+    /* sort then drop whatever falls off the bottom */
     qsort(scores, (size_t)count, sizeof(scores[0]), score_compare);
     if (count > MAX_LEADERBOARD) count = MAX_LEADERBOARD;
 
-    /* "w" rewrites the whole file; fail gracefully if it cannot open. */
+    /* rewrite the whole file, easier than editing it in place */
     file = fopen("leaderboard.txt", "w");
     if (!file) return 0;
-    /* Same tab-separated format that load_scores() reads back. */
+    /* tab separated so load_scores() can read it back */
     for (int i = 0; i < count; ++i) {
         fprintf(file, "%d\t%s\t%s\n",
                 scores[i].score, scores[i].name, scores[i].mode);
@@ -201,7 +200,6 @@ static void draw_leaderboard(int x, int y, int max_rows) {
     }
 }
 
-/* Home screen: title, the three modes, options and controls. */
 static void draw_menu(const Options *options) {
     erase();
     if (!terminal_ready()) {
@@ -282,8 +280,7 @@ static int pick_mode(Options *options) {
     }
 }
 
-/* Returns the arrow for a robot's heading so players can see which way it
-   will roll next. Headings are always one of the four unit directions. */
+/* arrow showing which way the robot is going to move next */
 static char heading_symbol(Position heading) {
     if (heading.x == 1) return '>';
     if (heading.x == -1) return '<';
@@ -291,13 +288,12 @@ static char heading_symbol(Position heading) {
     return 'v';
 }
 
-/* Draws one player's block of the side panel, starting at row y. */
+/* score panel on the right for one player */
 static void draw_player_panel(const Game *g, int player, int y) {
     const Robot *r = &g->robots[player];
     int colour = CP_RED;
     const char *label = "RED";
 
-    /* BLUE gets its own colour and label. */
     if (player == 1) {
         colour = CP_BLUE;
         label = "BLUE";
@@ -305,13 +301,13 @@ static void draw_player_panel(const Game *g, int player, int y) {
     color_on(colour);
     mvprintw(y, PANEL_X, "%s: %s", label, r->name);
     color_off(colour);
-    /* Fixed columns keep the numbers lined up. */
+    /* fixed width so the numbers line up */
     mvprintw(y + 1, PANEL_X, "Score:      %6d", r->score);
     mvprintw(y + 2, PANEL_X, "Delivered:  %6d", r->deliveries);
     mvprintw(y + 3, PANEL_X, "Carrying:   %6d", r->carrying);
 }
 
-/* Panic mode: the last 10 seconds run 25% faster. */
+/* panic mode: last 10 seconds the ticks are 25% shorter */
 static int round_tick_ms(const Game *g, int seconds_left) {
     return game_tick_ms(g) * (seconds_left <= 10 ? 3 : 4) / 4;
 }
@@ -325,7 +321,7 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
     mvprintw(1, 1, "%-11.11s | %3ds | Level %d/%d | %3dms/tick | %s",
              mode_name(g->mode), seconds_left, g->level, MAX_LEVEL,
              round_tick_ms(g, seconds_left), fog_name(g->fog_enabled));
-    if (seconds_left <= 10) {   /* panic: red timer, flashing 4 times a second */
+    if (seconds_left <= 10) {   /* redraw the timer red and flash it every 250ms */
         color_on(CP_RED);
         attron(A_BOLD | ((current_milliseconds() / 250) % 2 ? A_REVERSE : 0));
         mvprintw(1, 15, "%3ds", seconds_left);
@@ -368,7 +364,7 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
             }
             for (int p = 0; p < game_active_player_count(g); ++p) {
                 if (g->robots[p].position.x == x && g->robots[p].position.y == y) {
-                    /* The body shows its heading; colour tells RED from BLUE. */
+                    /* draw the arrow instead of a number, colour says which player */
                     character = heading_symbol(g->robots[p].heading);
                     col = p == 0 ? CP_RED : CP_BLUE;
                 }
@@ -382,12 +378,11 @@ static void render_game(const Game *g, int seconds_left, int paused, int show_he
     mvhline(BOARD_Y + MAP_H, BOARD_X, '-', MAP_W);
     mvaddch(BOARD_Y + MAP_H, BOARD_X + MAP_W, '+');
 
-    /* RED always plays; BLUE only in two-robot modes. */
     draw_player_panel(g, 0, 3);
     if (game_active_player_count(g) == 2) {
         draw_player_panel(g, 1, 8);
     }
-    /* In Human vs AI, show which search the AI is using. */
+    /* show which search the ai is using */
     if (g->mode == MODE_VS_AI) {
         mvprintw(12, PANEL_X, "AI search: %s", search_name(g->algorithm));
     }
@@ -424,13 +419,12 @@ static int process_key(Game *g, int key, int *pause, int *help, int *restart) {
     if (key == 'f') { g->fog_enabled = (g->fog_enabled + 1) % 3; game_reveal(g); return 0; }
     if (key == 'r') { *restart = 1; return 0; }
     if (*pause) return 0;
-    /* Keys only change the heading; world_tick() does the moving.
-       RED (player 0) steers with W A S D in every mode. */
+    /* keys only change direction, the actual moving happens in world_tick() */
     if (key == 'w') game_set_heading(g, 0, 0, -1);
     else if (key == 'a') game_set_heading(g, 0, -1, 0);
     else if (key == 's') game_set_heading(g, 0, 0, 1);
     else if (key == 'd') game_set_heading(g, 0, 1, 0);
-    /* A human BLUE only exists in 2 Players mode (the AI steers itself). */
+    /* ijkl only does anything in 2 player mode, in vs ai mode the ai steers blue */
     if (g->mode == MODE_LOCAL) {
         if (key == 'i' || key == KEY_UP) game_set_heading(g, 1, 0, -1);
         else if (key == 'j' || key == KEY_LEFT) game_set_heading(g, 1, -1, 0);
@@ -451,16 +445,14 @@ static int end_screen(const Game *g, int save_ok) {
             mvprintw(2, 6, "================ ROUND COMPLETE ================");
             color_off(CP_GOLD);
             mvprintw(5, 8, "Mode: %s", mode_name(g->mode));
-            /* RED always played, so always show its result. */
             mvprintw(7, 8, "RED   %-19s %5d pts (%d deliveries)",
                      g->robots[0].name, g->robots[0].score,
                      g->robots[0].deliveries);
-            /* Two-robot modes: show BLUE and name the winner. */
+            /* blue + winner only in the 2 robot modes */
             if (game_active_player_count(g) == 2) {
                 mvprintw(8, 8, "BLUE  %-19s %5d pts (%d deliveries)",
                          g->robots[1].name, g->robots[1].score,
                          g->robots[1].deliveries);
-                /* Higher score wins; equal scores are a draw. */
                 if (g->robots[0].score > g->robots[1].score) {
                     mvprintw(10, 8, "WINNER: %s", g->robots[0].name);
                 } else if (g->robots[1].score > g->robots[0].score) {
@@ -511,7 +503,7 @@ static int play_round(const Options *options, unsigned int seed) {
        the clock and the ticks; the round ends at 0 s (end screen) or on Q
        (menu); a world tick runs every game_tick_ms(), which gets shorter as
        the level rises. */
-    /* 3... 2... 1... GO! before the clock starts, so no round time is lost. */
+    /* countdown happens before started is set so it doesnt eat into the round time */
     for (int n = 3; n >= 0; --n) {
         render_game(&game, options->duration, 0, 0);
         attron(A_REVERSE | A_BOLD);
@@ -521,14 +513,14 @@ static int play_round(const Options *options, unsigned int seed) {
         refresh();
         napms(n ? 1000 : 500);
     }
-    flushinp();   /* drop keys pressed during the countdown */
+    flushinp();   /* otherwise keys mashed during the countdown all get read at once */
     long long started = current_milliseconds();
     long long last_tick = started;
     long long paused_at = 0;
     long long paused_total = 0;
     int paused = 0, show_help = 0, restart = 0, tick_index = 0;
     int last_level = game.level;
-    long long flash_until = 0;   /* level-up banner shows until this time */
+    long long flash_until = 0;   /* level up banner stays up until this time */
     timeout(30);
 
     for (;;) {
