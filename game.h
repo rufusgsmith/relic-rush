@@ -9,7 +9,7 @@
 #define MAP_CELLS (MAP_W * MAP_H)
 #define MAX_RELICS 6
 #define MAX_LEADERBOARD 10
-#define DELIVERIES_PER_LEVEL 3
+#define DELIVERIES_PER_LEVEL 5
 #define MAX_LEVEL 5
 
 typedef struct { int x, y; } Position;

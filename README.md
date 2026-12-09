@@ -1,99 +1,91 @@
-# RELIC RUSH: THE ANCIENT VAULT
+# Relic Rush: The Ancient Vault
 
-BUILD AND RUN (Ubuntu in VirtualBox)
-------------------------------------
-1. Install the compiler, make and the ncurses library (once):
+## Build and run (Ubuntu in VirtualBox)
 
-     sudo apt update
-     sudo apt install build-essential libncurses-dev
+1. Install the compiler, make and ncurses (only needed once):
+
+```
+sudo apt update
+sudo apt install build-essential libncurses-dev
+```
 
 2. In this folder, build and run the game:
 
-     make
-     ./relic_rush
+```
+make
+./relic_rush
+```
 
-   The terminal must be at least 80 columns x 25 rows.
+The terminal has to be at least 80 columns x 25 rows.
 
 3. Optional: run the unit tests (no ncurses needed):
 
-     make test
+```
+make test
+```
 
-   "make clean" removes the built files.
+`make clean` removes the built files.
 
-Files:
-  main.c            entry point
-  game.c, game.h    game rules, map, relics, levels, pathfinding, AI (no ncurses)
-  ui.c, ui.h        ncurses menu, drawing, input, game loop, leaderboard
-  tests/test_game.c unit tests for game.c
-  makefile          build rules (make, make test, make clean)
-  leaderboard.txt   top 10 scores, read and written by the game
+## Files
 
+```
+main.c             entry point
+game.c, game.h     game rules, map, relics, levels, pathfinding, AI (no ncurses)
+ui.c, ui.h         ncurses menu, drawing, input, game loop, leaderboard
+tests/test_game.c  unit tests for game.c
+makefile           build rules (make, make test, make clean)
+leaderboard.txt    top 10 scores, read and written by the game
+```
 
 ## Controls
 
-Robots move on their own, the keys only change which way they're heading.
+Robots keep moving on their own, keys only change direction.
 
-### Main Menu
+Main menu:
 
-| Key | Action |
-| :---: | :--- |
-| <kbd>1</kbd> | Solo challenge |
-| <kbd>2</kbd> | Two players on one keyboard |
-| <kbd>3</kbd> | Human (`RED`) vs. AI robot (`BLUE`) |
-| <kbd>A</kbd> | Toggle AI search (`BFS` / `Dijkstra`) |
-| <kbd>F</kbd> | Toggle fog (`OFF` / `EXPLORE` / `FOG OF WAR`) |
-| <kbd>T</kbd> | Set round length (`90` / `120` / `180` seconds) |
-| <kbd>Q</kbd> | Exit game |
+```
+1    Solo challenge
+2    Two players on one keyboard
+3    Human (RED) vs AI robot (BLUE)
+A    AI search: BFS / Dijkstra
+F    Fog: OFF / EXPLORE / FOG OF WAR
+T    Round length: 90 / 120 / 180 seconds
+Q    Exit
+```
 
-### In-Round
+In a round:
 
-| Key | Action |
-| :---: | :--- |
-| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Steer `RED` robot |
-| <kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Steer `BLUE` robot (two-player mode) |
-| <kbd>P</kbd> | Pause game |
-| <kbd>H</kbd> | Open help |
-| <kbd>F</kbd> | Change fog mode |
-| <kbd>R</kbd> | Restart round |
-| <kbd>Q</kbd> | Back to main menu |
+```
+W A S D             steer RED
+I J K L or arrows   steer BLUE (two player mode)
+P   pause           H   help
+F   change fog      R   restart round
+Q   back to menu
+```
 
-### End Screen
+End screen: R replay, M main menu, Q quit.
 
-| Key | Action |
-| :---: | :--- |
-| <kbd>R</kbd> | Replay |
-| <kbd>M</kbd> | Main menu |
-| <kbd>Q</kbd> | Quit |
+## How to play
 
----
+Drive over a relic to pick it up (one at a time), then drive over your own base (R or B) to deliver it.
 
-## How to Play
+```
+*   relic        +10 when delivered
+$   gold relic   +20 when delivered
+#   wall / edge  -2 once, robot stops until you turn
+    other robot  -1 once, robot stops until you turn
+^   trap         -4, robot keeps moving
+```
 
-Drive over a relic to pick it up (**one at a time**), then drive over **your own base** (`R` or `B`) to deliver it.
+Every 5 deliveries (both players combined) the level goes up, to a max of 5. Each level adds more walls and traps and makes the tick faster (400 ms down to 190 ms).
 
-### Board Legend & Scoring
+## Implemented features
 
-| Symbol | Element | Points | Effect |
-| :---: | :--- | :---: | :--- |
-| `*` | **Relic** | `+10` | Awarded when delivered to your base |
-| `$` | **Gold Relic** | `+20` | Awarded when delivered to your base |
-| `#` | **Wall / Edge** | `-2` | Applied once; robot stops until you turn |
-| — | **Other Robot** | `-1` | Applied once; robot stops until you turn |
-| `^` | **Trap** | `-4` | Robot keeps moving |
-
-### Level Progression
-
-Every 3 deliveries (both players combined) the level goes up, to a maximum of level 5. Each level adds more walls and traps and makes the game faster (the tick goes from 400 ms down to 190 ms).
-
-
-
-IMPLEMENTED FEATURES
---------------------
 Core:
 - Player names, title screen and all three game modes.
 - One cell per tick in the robot's heading (with arrows showing direction).
 - Six relics (10 or 20 points) with auto pick-up, deliver to own base.
-- Level up every 3 deliveries: more walls and traps
+- Level up every 5 deliveries: more walls and traps.
 - Penalties for collisions: wall -2, player -1, trap -4.
 - Pathfinding: BFS, Dijkstra.
 - AI robot (BLUE) chases the cheapest relic and avoids RED.
@@ -106,4 +98,4 @@ Extras:
 - Level up flash banner.
 - Panic mode: in the last 10 s the timer flashes red and the game speeds up.
 - Round length 90 / 120 / 180 s.
-- Unit tests: "make test".
+- Unit tests: `make test`.

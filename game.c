@@ -280,7 +280,7 @@ int game_tick_ms(const Game *g) {
     return tick_ms[level - 1];
 }
 
-/* Every 3 combined deliveries raises the shared level (up to MAX_LEVEL).
+/* Every 5 combined deliveries raises the shared level (up to MAX_LEVEL).
    generate_ruins() and spawn_traps() only ADD obstacles and never
    disconnect the map, so the existing map is kept. */
 static void update_level(Game *g) {
