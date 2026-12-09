@@ -40,7 +40,7 @@ Main menu:
   1         Solo challenge
   2         Two players on one keyboard
   3         Human (RED) vs AI robot (BLUE)
-  A         AI search: BFS / Dijkstra / A*
+  A         AI search: BFS / Dijkstra
   F         Fog: OFF / EXPLORE / FOG OF WAR
   T         Round length: 90 / 120 / 180 seconds
   Q         Exit
@@ -74,36 +74,20 @@ maximum of 5: more walls and traps, and a faster tick (400 ms -> 190 ms).
 IMPLEMENTED FEATURES
 --------------------
 Core:
-- Player names (validated), custom title screen, all three game modes.
-- Heading-based movement, one cell per shared world tick, direction
-  arrows (< > ^ v) on the robots, no trail.
-- Six relics (10 or 20 points) that never spawn on walls, traps, robots,
-  bases or other relics; automatic pick-up and own-base delivery; a new
-  relic after each delivery.
-- Levels every 5 deliveries: walls and traps are added to the existing
-  map, never on robots, bases or relics, and a flood-fill check keeps
-  every open cell reachable.
-- Collision rules: wall/edge -2 and robot -1 (once, then stopped until
-  the robot turns), trap -4 (keeps moving). Scores can go negative.
-- Pathfinding: BFS (fewest steps), Dijkstra and A* (cheapest route;
-  a trap costs 10, a normal cell 1), selectable from the menu.
-- AI robot (BLUE): goes for the cheapest relic, returns home when
-  carrying, re-plans every tick, moves at most one cell per tick and
-  waits rather than bumping into RED.
-- HUD: names, scores, deliveries, carried relic, level, tick speed, time
-  left, fog mode and (vs AI) the search in use.
-- Game-over screen with final scores and the winner or a draw.
-- leaderboard.txt: read and written, top 10 kept, sorted by score.
+- Player names, title screen and all three game modes.
+- One cell per tick in the robot's heading (with arrows showing direction).
+- Six relics (10 or 20 points) with auto pick-up, deliver to own base.
+- Level up every 5 deliveries: more walls and traps
+- Penalties for collisions: wall -2, player -1, trap -4.
+- Pathfinding: BFS, Dijkstra.
+- AI robot (BLUE) chases the cheapest relic and avoids RED.
+- Vertical moves every other tick so speed looks even.
+- HUD, game-over screen with winner and leaderboard.txt.
 
 Extras:
-- Fog with three settings: OFF, EXPLORE (seen cells stay visible) and
-  FOG OF WAR (only cells near a robot right now are visible).
-- Up/down moves happen every other tick, so vertical and horizontal speed
-  look equal (terminal cells are about twice as tall as they are wide).
-- "3... 2... 1... GO!" countdown before each round (does not use round time).
-- Level-up banner "THE VAULT SHIFTS... LEVEL n" flashes for 1.5 s.
-- Panic mode: in the last 10 seconds the timer turns red and flashes and
-  the tick is 25% faster.
-- Selectable round length (90 / 120 / 180 s).
-- Unit tests (tests/test_game.c, "make test"): movement, collisions,
-  traps, pick-up, delivery, levels, fog, BFS / Dijkstra / A* and the AI.
+- Fog: OFF / EXPLORE (fog clears as you move) / FOG OF WAR (fog stays as you move).
+- 3-2-1-GO countdown before each round.
+- Level up flash banner.
+- Panic mode: in the last 10 s the timer flashes red and the game speeds up.
+- Round length 90 / 120 / 180 s.
+- Unit tests: "make test".

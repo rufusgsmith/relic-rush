@@ -48,7 +48,6 @@ static const char *search_name(SearchAlgorithm algorithm) {
     switch (algorithm) {
         case SEARCH_BFS: return "BFS";
         case SEARCH_DIJKSTRA: return "Dijkstra";
-        case SEARCH_ASTAR: return "A*";
     }
     return "Unknown";
 }
@@ -273,7 +272,7 @@ static int pick_mode(Options *options) {
             return 1;
         }
         if (key == 'a') {
-            options->algorithm = (SearchAlgorithm)((options->algorithm + 1) % 3);
+            options->algorithm = (SearchAlgorithm)((options->algorithm + 1) % 2);
         } else if (key == 'f') {
             options->fog = (options->fog + 1) % 3;
         } else if (key == 't') {

@@ -422,9 +422,6 @@ int game_tick_player(Game *g, int player) {
 
 static int cell_id(int x, int y) { return y * MAP_W + x; }
 static Position id_position(int id) { return (Position){id % MAP_W, id / MAP_W}; }
-static int manhattan(Position a, Position b) {
-    return abs(a.x - b.x) + abs(a.y - b.y);
-}
 
 /* Provided helper for weighted search: traps are passable, but costly.
    Normal cell = 1; trap = 10. This is a planning cost, not score loss. */
@@ -432,7 +429,7 @@ static int enter_cost(const Game *g, Position p) {
     return 1 + (g->trap[p.y][p.x] ? 9 : 0);
 }
 
-/* Pathfinding with BFS (fewest steps) or Dijkstra / A* (cheapest; traps
+/* Pathfinding with BFS (fewest steps) or Dijkstra (cheapest; traps
    cost 10). Returns 1 if a route exists and optionally writes its NEXT cell
    and total cost. Each open map cell is a node with up to four neighbours. */
 int search_next_step(const Game *g, Position start, Position target,
@@ -478,16 +475,13 @@ int search_next_step(const Game *g, Position start, Position target,
             }
         }
     } else {
-        /* Dijkstra (h=0) / A* (h=Manhattan) with a simple array-based
+        /* Dijkstra with a simple array-based
            priority selection. O(V^2) is fine for our small teaching grid. */
         for (int step = 0; step < MAP_CELLS; ++step) {
             int current = -1, best = INT_MAX;
             for (int i = 0; i < MAP_CELLS; ++i) {
                 if (visited[i] || distance[i] >= INT_MAX / 4) continue;
-                int h = algorithm == SEARCH_ASTAR ?
-                        manhattan(id_position(i), target) : 0;
-                int priority = distance[i] + h;
-                if (priority < best) { best = priority; current = i; }
+                if (distance[i] < best) { best = distance[i]; current = i; }
             }
             if (current < 0) break;
             if (current == target_id) break;

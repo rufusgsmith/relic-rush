@@ -285,13 +285,11 @@ static void test_weighted(void) {
         game_init(&g, seed, MODE_SOLO, SEARCH_DIJKSTRA, 120, 0, "R", "B");
         Position s = g.robots[0].position;
         for (int y = 0; y < MAP_H; ++y) for (int x = 0; x < MAP_W; ++x) {
-            Position t = {x, y}, nd, na, nb, n2;
-            int cd, ca, cb, c2;
+            Position t = {x, y}, nd, nb, n2;
+            int cd, cb, c2;
             if (!game_walkable(&g, x, y) || (x == s.x && y == s.y)) continue;
             assert(search_next_step(&g, s, t, SEARCH_DIJKSTRA, &nd, &cd));
-            assert(search_next_step(&g, s, t, SEARCH_ASTAR, &na, &ca));
             assert(search_next_step(&g, s, t, SEARCH_BFS, &nb, &cb));
-            assert(cd == ca);   /* A* finds the same cheapest cost */
             assert(cd >= cb);   /* every step costs at least 1 */
             if (cd > cb) trap_routes++;
             if (nd.x != t.x || nd.y != t.y) {
@@ -310,14 +308,14 @@ static void test_search_no_route(void) {
     int cost;
     /* Box the target in with walls. */
     g.wall[7][20] = g.wall[9][20] = g.wall[8][19] = g.wall[8][21] = 1;
-    for (int a = 0; a < 3; ++a)
+    for (int a = 0; a < 2; ++a)
         assert(search_next_step(&g, s, t, (SearchAlgorithm)a, &next, &cost) == 0);
     /* A wall is never a valid target. */
     assert(search_next_step(&g, s, (Position){20, 7}, SEARCH_BFS, &next, &cost) == 0);
 }
 
 static void test_ai(void) {
-    for (int a = 0; a < 3; ++a) {
+    for (int a = 0; a < 2; ++a) {
         int delivered = 0;
         for (unsigned seed = 1; seed <= 10; ++seed) {
             Game g;

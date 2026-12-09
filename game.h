@@ -15,7 +15,7 @@
 typedef struct { int x, y; } Position;
 
 typedef enum { MODE_SOLO = 0, MODE_LOCAL = 1, MODE_VS_AI = 2 } GameMode;
-typedef enum { SEARCH_BFS = 0, SEARCH_DIJKSTRA = 1, SEARCH_ASTAR = 2 } SearchAlgorithm;
+typedef enum { SEARCH_BFS = 0, SEARCH_DIJKSTRA = 1 } SearchAlgorithm;
 
 typedef struct {
     Position position;
