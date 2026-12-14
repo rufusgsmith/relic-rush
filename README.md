@@ -26,6 +26,17 @@ make test
 
 `make clean` removes the built files.
 
+## Play in a browser
+
+The same C code compiles to WebAssembly. A small ncurses stand-in (`web/ncurses.h`, `web/curses_web.c`) draws the screen into a terminal-style page. You need [Emscripten](https://emscripten.org) (`brew install emscripten` on macOS).
+
+```
+make web     # builds web/relic_rush.js and web/relic_rush.wasm
+make serve   # http://localhost:8000
+```
+
+To host it, upload the `web/` folder (`index.html`, `relic_rush.js`, `relic_rush.wasm`) to any static host, such as GitHub Pages or Netlify. The leaderboard is saved in each player's browser.
+
 ## Files
 
 ```
@@ -33,6 +44,7 @@ main.c             entry point
 game.c, game.h     game rules, map, relics, levels, pathfinding, AI (no ncurses)
 ui.c, ui.h         ncurses menu, drawing, input, game loop, leaderboard
 tests/test_game.c  unit tests for game.c
+web/               browser version: index.html + ncurses stand-in for Emscripten
 makefile           build rules (make, make test, make clean)
 leaderboard.txt    top 10 scores, read and written by the game
 ```

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relic Rush: The Ancient Vault</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ccc;
+               font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #term { margin: 0; padding: 14px 16px; background: #000; border-radius: 8px;
+          box-shadow: 0 0 0 1px #333, 0 10px 40px #000a;
+          font-size: clamp(9px, 1.55vw, 18px); line-height: 1.2; white-space: pre; outline: none; }
+  #term:focus { box-shadow: 0 0 0 1px #555, 0 10px 40px #000a; }
+  @keyframes blink { 50% { opacity: 0; } }
+  p { margin: 0; font-size: 13px; color: #777; }
+</style>
+</head>
+<body>
+<pre id="term" tabindex="0" aria-label="Relic Rush game terminal" aria-live="off">Loading...</pre>
+<p>Click the terminal if keys stop working. Scores are saved in this browser.</p>
+<script>
+  const term = document.getElementById('term');
+  const BOX = { 1: '┌', 2: '┐', 3: '└', 4: '┘', 5: '─', 6: '│' };
+  const KEYS = { ArrowDown: 0o402, ArrowUp: 0o403, ArrowLeft: 0o404, ArrowRight: 0o405,
+                 Backspace: 127, Enter: 10 };
+  const LB = 'leaderboard.txt';
+  const COLORS = ['#555', '#f55', '#5f5', '#ff5', '#57f', '#f5f', '#5ff', '#eee'];
+  const DEFAULT_FG = '#ccc';
+
+  function saveScores() {
+    try { localStorage.setItem('relic-rush-' + LB, Module.FS.readFile(LB, { encoding: 'utf8' })); }
+    catch (e) { /* no scores written yet */ }
+  }
+
+  var Module = {
+    keys: [],
+    nextKey() { return this.keys.length ? this.keys.shift() : -1; },
+    preRun: [() => {
+      const saved = localStorage.getItem('relic-rush-' + LB);
+      if (saved) Module.FS.writeFile(LB, saved);
+    }],
+    drawScreen(cells, rows, cols, fg, cursor) {
+      let html = '', run = '', runStyle = '';
+      const flush = () => { if (run) html += runStyle ? `<span style="${runStyle}">${run}</span>` : run; run = ''; };
+      for (let i = 0; i < rows * cols; i++) {
+        if (i && i % cols === 0) { flush(); html += '\n'; }
+        const cell = cells[i], code = cell & 0xff, pair = (cell >> 8) & 0xf;
+        const color = pair ? COLORS[fg[pair]] : DEFAULT_FG;
+        const reverse = ((cell & (1 << 13)) !== 0) !== (i === cursor);
+        let style = reverse ? `color:#000;background:${color};` : pair ? `color:${color};` : '';
+        if (cell & (1 << 12)) style += 'font-weight:bold;';
+        if (cell & (1 << 14)) style += 'animation:blink 1s steps(1) infinite;';
+        if (style !== runStyle) { flush(); runStyle = style; }
+        const ch = BOX[code] || String.fromCharCode(code);
+        run += ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
+      }
+      flush();
+      term.innerHTML = html;
+    },
+    onQuit() {
+      saveScores();
+      Module.keys.length = 0;
+      term.textContent += '\n  Thanks for playing! Press any key to start again.';
+      addEventListener('keydown', () => location.reload(), { once: true });
+    },
+  };
+
+  term.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const code = KEYS[e.key] ?? (e.key.length === 1 ? e.key.charCodeAt(0) : null);
+    if (code === null) return;
+    e.preventDefault();
+    Module.keys.push(code);
+  });
+  addEventListener('pagehide', saveScores);
+  addEventListener('visibilitychange', saveScores);
+  term.focus();
+</script>
+<script src="relic_rush.js"></script>
+</body>
+</html>
